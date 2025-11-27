@@ -30,69 +30,145 @@
 
     <!-- Carrusel -->
     <h1 class="card-titulo">CONOCE A LOS GIGANTES DEL PASADO</h1>
-    <div class="carousel">
-      <button class="carousel-button prev" @click="prevSlide">❮</button>
-      <div class="carousel-track-container">
-        <div class="carousel-track" :style="{ transform: `translateX(calc(-${currentIndex} * 100%))` }">
-          <div
-            class="carousel-slide"
-            v-for="(dino, index) in dinosaurios"
-            :key="dino.nombreCientifico"
-            :class="{ 'is-center': index === currentIndex, 'is-blurred': index !== currentIndex }"
-          >
-            <DinoCard :dino="dino" />
+    <div
+      class="carousel-container"
+      @mouseenter="handleMouseEnter"
+      @mouseleave="handleMouseLeave"
+    >
+      <div class="carousel">
+        <button class="carousel-button prev" @click="prevSlide" title="Anterior">❮</button>
+        <div class="carousel-track-container">
+          <div class="carousel-track" :style="{ transform: `translateX(calc(-${currentIndex} * 100%))` }">
+            <div
+              class="carousel-slide"
+              v-for="(dino, index) in dinosaurios"
+              :key="dino.nombreCientifico"
+              :class="{ 'is-center': index === currentIndex, 'is-blurred': index !== currentIndex }"
+            >
+              <DinoCard :dino="dino" />
+            </div>
           </div>
         </div>
+        <button class="carousel-button next" @click="nextSlide" title="Siguiente">❯</button>
       </div>
-      <button class="carousel-button next" @click="nextSlide">❯</button>
+
+      <!-- Indicadores de progreso (dots) -->
+      <div class="carousel-indicators">
+        <button
+          v-for="(dino, index) in dinosaurios"
+          :key="`indicator-${index}`"
+          class="indicator-dot"
+          :class="{ active: index === currentIndex }"
+          @click="goToSlide(index)"
+          :title="`Ir a ${dino.nombre}`"
+        ></button>
+      </div>
+
+      <!-- Botón de autoplay toggle -->
+      <button
+        class="autoplay-toggle"
+        @click="toggleAutoplay"
+        :title="isAutoplayEnabled ? 'Pausar autoplay' : 'Reanudar autoplay'"
+      >
+        <i :class="isAutoplayEnabled ? 'fas fa-pause' : 'fas fa-play'"></i>
+      </button>
     </div>
   </div>
 </template>
 
-<script>
+<script setup>
+import { ref, onMounted, onUnmounted, computed } from 'vue'
 import DinoCard from "@/components/DinoCard.vue";
 import RandomDinoInfo from "@/components/RandomDinoInfo.vue";
 import dinosaurios from "@/data/dinosaurios.json";
 
-export default {
-  components: { DinoCard, RandomDinoInfo },
-  data() {
-    return {
-      dinosaurios,
-      currentIndex: 0,
-      timelineData: [
-        {
-          nombre: 'TRIÁSICO',
-          duracion: '(hace 250-201 millones de años)',
-          descripcion: 'Período inicial, donde surgieron los primeros dinosaurios. Los continentes estaban unidos en un supercontinente llamado Pangea.'
-        },
-        {
-          nombre: 'JURÁSICO',
-          duracion: '(hace 201-145 millones de años)',
-          descripcion: 'Era de los dinosaurios gigantes como el Brachiosaurus y el Stegosaurus. Aparición de las primeras aves, como el Archaeopteryx.'
-        },
-        {
-          nombre: 'CRETÁCICO',
-          duracion: '(hace 145-66 millones de años)',
-          descripcion: 'Dinosaurios famosos como el T-Rex dominaron. Las plantas con flores comenzaron a dominar los ecosistemas.'
-        },
-        {
-          nombre: 'EXTINCIÓN',
-          duracion: '(hace 66 millones de años)',
-          descripcion: 'Fin de la era de los dinosaurios. Más del 75% de las especies desaparecieron, marcando el fin de la era de los dinosaurios.'
-        }
-      ]
-    };
+const currentIndex = ref(0);
+const autoplayInterval = ref(null);
+const isHovering = ref(false);
+const isAutoplayEnabled = ref(true);
+const autoplaySpeed = ref(4000); // 4 segundos
+
+const timelineData = [
+  {
+    nombre: 'TRIÁSICO',
+    duracion: '(hace 250-201 millones de años)',
+    descripcion: 'Período inicial, donde surgieron los primeros dinosaurios. Los continentes estaban unidos en un supercontinente llamado Pangea.'
   },
-  methods: {
-    nextSlide() {
-      this.currentIndex = (this.currentIndex + 1) % this.dinosaurios.length;
-    },
-    prevSlide() {
-      this.currentIndex = (this.currentIndex - 1 + this.dinosaurios.length) % this.dinosaurios.length;
-    }
+  {
+    nombre: 'JURÁSICO',
+    duracion: '(hace 201-145 millones de años)',
+    descripcion: 'Era de los dinosaurios gigantes como el Brachiosaurus y el Stegosaurus. Aparición de las primeras aves, como el Archaeopteryx.'
   },
+  {
+    nombre: 'CRETÁCICO',
+    duracion: '(hace 145-66 millones de años)',
+    descripcion: 'Dinosaurios famosos como el T-Rex dominaron. Las plantas con flores comenzaron a dominar los ecosistemas.'
+  },
+  {
+    nombre: 'EXTINCIÓN',
+    duracion: '(hace 66 millones de años)',
+    descripcion: 'Fin de la era de los dinosaurios. Más del 75% de las especies desaparecieron, marcando el fin de la era de los dinosaurios.'
+  }
+];
+
+const nextSlide = () => {
+  currentIndex.value = (currentIndex.value + 1) % dinosaurios.length;
 };
+
+const prevSlide = () => {
+  currentIndex.value = (currentIndex.value - 1 + dinosaurios.length) % dinosaurios.length;
+};
+
+const goToSlide = (index) => {
+  currentIndex.value = index;
+  // Reiniciar autoplay al hacer click manual
+  stopAutoplay();
+  startAutoplay();
+};
+
+const startAutoplay = () => {
+  if (!isAutoplayEnabled.value) return;
+
+  autoplayInterval.value = setInterval(() => {
+    if (!isHovering.value) {
+      nextSlide();
+    }
+  }, autoplaySpeed.value);
+};
+
+const stopAutoplay = () => {
+  if (autoplayInterval.value) {
+    clearInterval(autoplayInterval.value);
+    autoplayInterval.value = null;
+  }
+};
+
+const handleMouseEnter = () => {
+  isHovering.value = true;
+  stopAutoplay();
+};
+
+const handleMouseLeave = () => {
+  isHovering.value = false;
+  startAutoplay();
+};
+
+const toggleAutoplay = () => {
+  isAutoplayEnabled.value = !isAutoplayEnabled.value;
+  if (isAutoplayEnabled.value && !isHovering.value) {
+    startAutoplay();
+  } else {
+    stopAutoplay();
+  }
+};
+
+onMounted(() => {
+  startAutoplay();
+});
+
+onUnmounted(() => {
+  stopAutoplay();
+});
 </script>
 
 <style scoped>
@@ -222,7 +298,16 @@ p {
   text-shadow: rgb(0, 2, 1) 5px 5px 6px;
 }
 
-/* Carrusel */
+/* Carrusel Moderno */
+.carousel-container {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.5rem;
+  padding: 2rem 0;
+  position: relative;
+}
+
 .carousel {
   display: flex;
   justify-content: center;
@@ -232,16 +317,28 @@ p {
   max-width: 900px;
   margin: 0 auto;
   overflow: hidden;
+  background: rgba(0, 0, 0, 0.2);
+  border-radius: 20px;
+  padding: 1.5rem 0;
+  backdrop-filter: blur(10px);
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  transition: box-shadow 0.3s ease;
+}
+
+.carousel:hover {
+  box-shadow: 0 8px 32px rgba(74, 222, 128, 0.2);
 }
 
 .carousel-track-container {
   width: 100%;
   overflow: hidden;
+  border-radius: 15px;
 }
 
 .carousel-track {
   display: flex;
-  transition: transform 0.5s ease-in-out;
+  transition: transform 0.6s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
 .carousel-slide {
@@ -250,44 +347,147 @@ p {
   display: flex;
   justify-content: center;
   align-items: center;
-  transition: transform 0.3s ease, opacity 0.3s ease, filter 0.3s ease;
+  transition: transform 0.4s ease, opacity 0.4s ease, filter 0.4s ease;
 }
 
 .carousel-slide.is-center {
   transform: scale(1.1);
   opacity: 1;
   filter: blur(0);
+  animation: slideEnter 0.5s ease-out;
 }
 
 .carousel-slide.is-blurred {
   transform: scale(0.8);
-  opacity: 0.5;
-  filter: blur(5px);
+  opacity: 0.4;
+  filter: blur(8px);
 }
 
-/* Flechas */
+@keyframes slideEnter {
+  from {
+    opacity: 0.5;
+    filter: blur(5px);
+  }
+  to {
+    opacity: 1;
+    filter: blur(0);
+  }
+}
+
+/* Botones de navegación */
 .carousel-button {
-  background-color: rgb(71, 53, 41);
-  color: white;
-  border-radius: 20px;
-  padding: 10px;
+  background: linear-gradient(135deg, rgba(74, 222, 128, 0.3), rgba(34, 197, 94, 0.2));
+  color: #f0ead2;
+  border: 2px solid rgba(74, 222, 128, 0.5);
+  border-radius: 50%;
+  width: 50px;
+  height: 50px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   cursor: pointer;
   position: absolute;
   top: 50%;
   z-index: 10;
   transform: translateY(-50%);
+  font-size: 1.5rem;
+  transition: all 0.3s ease;
+  backdrop-filter: blur(10px);
 }
 
 .carousel-button:hover {
-  background-color: rgba(0, 0, 0, 0.8);
+  background: linear-gradient(135deg, rgba(74, 222, 128, 0.5), rgba(34, 197, 94, 0.3));
+  border-color: rgba(74, 222, 128, 0.8);
+  transform: translateY(-50%) scale(1.1);
+  box-shadow: 0 0 20px rgba(74, 222, 128, 0.4);
+}
+
+.carousel-button:active {
+  transform: translateY(-50%) scale(0.95);
 }
 
 .prev {
-  left: 10px;
+  left: 20px;
 }
 
 .next {
-  right: 10px;
+  right: 20px;
+}
+
+/* Indicadores de progreso (dots) */
+.carousel-indicators {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.indicator-dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 2px solid rgba(74, 222, 128, 0.5);
+  background: transparent;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  padding: 0;
+}
+
+.indicator-dot:hover {
+  transform: scale(1.3);
+  border-color: rgba(74, 222, 128, 0.8);
+}
+
+.indicator-dot.active {
+  background: linear-gradient(135deg, #4ade80, #22c55e);
+  border-color: #4ade80;
+  box-shadow: 0 0 10px rgba(74, 222, 128, 0.6);
+  animation: dotPulse 0.5s ease;
+}
+
+@keyframes dotPulse {
+  0% {
+    transform: scale(0.8);
+  }
+  50% {
+    transform: scale(1.2);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+/* Botón de autoplay toggle */
+.autoplay-toggle {
+  position: absolute;
+  top: 1.5rem;
+  right: 1.5rem;
+  width: 45px;
+  height: 45px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, rgba(251, 191, 36, 0.3), rgba(245, 158, 11, 0.2));
+  border: 2px solid rgba(251, 191, 36, 0.5);
+  color: #fbbf24;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.1rem;
+  transition: all 0.3s ease;
+  z-index: 20;
+  backdrop-filter: blur(10px);
+}
+
+.autoplay-toggle:hover {
+  background: linear-gradient(135deg, rgba(251, 191, 36, 0.5), rgba(245, 158, 11, 0.3));
+  border-color: rgba(251, 191, 36, 0.8);
+  transform: scale(1.1);
+  box-shadow: 0 0 20px rgba(251, 191, 36, 0.4);
+}
+
+.autoplay-toggle:active {
+  transform: scale(0.95);
 }
 
 /* Animación */
@@ -324,12 +524,41 @@ p {
     max-width: 300px;
   }
 
+  .carousel-container {
+    gap: 1rem;
+    padding: 1rem 0;
+  }
+
   .carousel {
-    width: 100%;
+    width: 95%;
+    padding: 1rem 0;
+  }
+
+  .carousel-button {
+    width: 45px;
+    height: 45px;
+    font-size: 1.3rem;
   }
 
   .carousel-slide.is-center {
     transform: scale(1);
+  }
+
+  .carousel-indicators {
+    gap: 0.5rem;
+  }
+
+  .indicator-dot {
+    width: 10px;
+    height: 10px;
+  }
+
+  .autoplay-toggle {
+    width: 40px;
+    height: 40px;
+    font-size: 1rem;
+    top: 1rem;
+    right: 1rem;
   }
 }
 
@@ -360,12 +589,51 @@ p {
     margin-bottom: 15px;
   }
 
+  .carousel-container {
+    gap: 0.75rem;
+    padding: 0.5rem 0;
+  }
+
   .carousel {
     width: 100%;
+    padding: 0.75rem 0;
+    background: rgba(0, 0, 0, 0.15);
+    border-radius: 15px;
+  }
+
+  .carousel-button {
+    width: 40px;
+    height: 40px;
+    font-size: 1.1rem;
+  }
+
+  .prev {
+    left: 10px;
+  }
+
+  .next {
+    right: 10px;
   }
 
   .carousel-slide.is-center {
     transform: scale(1);
+  }
+
+  .carousel-indicators {
+    gap: 0.4rem;
+  }
+
+  .indicator-dot {
+    width: 8px;
+    height: 8px;
+  }
+
+  .autoplay-toggle {
+    width: 35px;
+    height: 35px;
+    font-size: 0.9rem;
+    top: 0.75rem;
+    right: 0.75rem;
   }
 }
 </style>
