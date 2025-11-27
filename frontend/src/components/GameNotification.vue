@@ -41,6 +41,7 @@
 
 <script setup>
 import { ref, watch } from 'vue'
+import { useAudio } from '@/composables/useAudio'
 
 const props = defineProps({
   type: {
@@ -71,6 +72,7 @@ const props = defineProps({
 })
 
 const emit = defineEmits(['retry', 'menu', 'update-visible'])
+const { sounds } = useAudio()
 
 const isVisible = ref(props.visible)
 
@@ -84,15 +86,24 @@ const scoreText = () => {
 
 watch(() => props.visible, (newVal) => {
   isVisible.value = newVal
+  if (newVal) {
+    if (props.type === 'win') {
+      sounds.victory()
+    } else {
+      sounds.error()
+    }
+  }
 })
 
 function onRetry() {
+  sounds.click()
   isVisible.value = false
   emit('update-visible', false)
   emit('retry')
 }
 
 function onMenu() {
+  sounds.click()
   isVisible.value = false
   emit('update-visible', false)
   emit('menu')
@@ -106,33 +117,52 @@ function onMenu() {
   left: 50%;
   transform: translate(-50%, -50%);
   z-index: 2000;
-  animation: slideIn 0.5s ease-out;
+  animation: slideInScale 0.6s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
 .notification.win {
   --primary-color: #4ade80;
   --secondary-color: #22c55e;
   --accent-color: #fbbf24;
+  --bg-color: linear-gradient(135deg, rgba(74, 222, 128, 0.1), rgba(34, 197, 94, 0.05));
 }
 
 .notification.loss {
   --primary-color: #ff6b6b;
   --secondary-color: #ff5252;
   --accent-color: #fbbf24;
+  --bg-color: linear-gradient(135deg, rgba(255, 107, 107, 0.1), rgba(255, 82, 82, 0.05));
 }
 
 .notification-content {
-  background: linear-gradient(135deg, #3c6652, #4a7a5b);
-  border: 3px solid var(--primary-color);
-  border-radius: 20px;
+  background: var(--bg-color);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 2px solid var(--primary-color);
+  border-radius: 24px;
   padding: 40px;
-  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+  box-shadow:
+    0 20px 60px rgba(0, 0, 0, 0.3),
+    inset 0 1px 0 rgba(255, 255, 255, 0.2);
   max-width: 500px;
   width: 90%;
   display: flex;
   flex-direction: column;
   gap: 25px;
-  backdrop-filter: blur(10px);
+  position: relative;
+  overflow: hidden;
+}
+
+.notification-content::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: linear-gradient(135deg, transparent, rgba(255, 255, 255, 0.1));
+  pointer-events: none;
+  border-radius: 24px;
 }
 
 .icon-section {
@@ -278,14 +308,14 @@ function onMenu() {
 }
 
 /* Animations */
-@keyframes slideIn {
+@keyframes slideInScale {
   from {
     opacity: 0;
-    transform: translate(-50%, -60%);
+    transform: translate(-50%, -50%) scale(0.85) rotateX(10deg);
   }
   to {
     opacity: 1;
-    transform: translate(-50%, -50%);
+    transform: translate(-50%, -50%) scale(1) rotateX(0);
   }
 }
 

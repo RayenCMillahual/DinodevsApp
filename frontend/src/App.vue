@@ -28,6 +28,9 @@
 
         <!-- Auth Section Desktop -->
         <div class="nav-auth-section">
+          <button @click="toggleDarkMode" class="btn-theme-toggle" :title="isDarkMode ? 'Modo claro' : 'Modo oscuro'">
+            <i :class="isDarkMode ? 'fas fa-sun' : 'fas fa-moon'"></i>
+          </button>
           <button v-if="!isAuthenticated" @click="handleLogin" class="btn-login" title="Inicia sesión">
             <i class="fas fa-sign-in-alt"></i>
             <span>Login</span>
@@ -103,6 +106,7 @@ import { useRouter } from 'vue-router'
 
 const router = useRouter()
 const isMenuOpen = ref(false)
+const isDarkMode = ref(false)
 const { isAuthenticated, loginWithRedirect, logout, user, getAccessTokenSilently } = useAuth0()
 
 // Computed properties
@@ -159,8 +163,18 @@ function handleLogoutMobile() {
   handleLogout()
 }
 
+function toggleDarkMode() {
+  isDarkMode.value = !isDarkMode.value
+  document.documentElement.setAttribute('data-theme', isDarkMode.value ? 'dark' : 'light')
+  localStorage.setItem('theme', isDarkMode.value ? 'dark' : 'light')
+}
+
 // Cerrar menú al hacer click fuera en móviles
 onMounted(() => {
+  const savedTheme = localStorage.getItem('theme') || 'light'
+  isDarkMode.value = savedTheme === 'dark'
+  document.documentElement.setAttribute('data-theme', savedTheme)
+
   window.__auth0Instance = {
     isAuthenticated,
     loginWithRedirect,
@@ -177,6 +191,37 @@ onMounted(() => {
 
 <style scoped>
 /* ============================================
+   THEME VARIABLES
+   ============================================ */
+:root {
+  --bg-primary: #ffffff;
+  --bg-secondary: #f8f9fa;
+  --bg-tertiary: #e9ecef;
+  --text-primary: #1a3a1a;
+  --text-secondary: #495057;
+  --border-color: rgba(26, 58, 26, 0.1);
+  --navbar-bg: linear-gradient(135deg, #1a3a1a 0%, #245a24 100%);
+  --accent-primary: #4ade80;
+  --accent-secondary: #22c55e;
+  --glass-bg: rgba(255, 255, 255, 0.1);
+  --glass-border: rgba(255, 255, 255, 0.2);
+}
+
+:root[data-theme='dark'] {
+  --bg-primary: #0f1419;
+  --bg-secondary: #1a1f26;
+  --bg-tertiary: #252d38;
+  --text-primary: #e9ecef;
+  --text-secondary: #adb5bd;
+  --border-color: rgba(255, 255, 255, 0.1);
+  --navbar-bg: linear-gradient(135deg, #0f1419 0%, #1a2428 100%);
+  --accent-primary: #6ee7b7;
+  --accent-secondary: #5eead4;
+  --glass-bg: rgba(15, 20, 25, 0.5);
+  --glass-border: rgba(110, 231, 183, 0.2);
+}
+
+/* ============================================
    BASE & WRAPPER STYLES
    ============================================ */
 .wrapper {
@@ -184,6 +229,9 @@ onMounted(() => {
   min-height: 100vh;
   display: flex;
   flex-direction: column;
+  background-color: var(--bg-primary);
+  color: var(--text-primary);
+  transition: background-color 0.3s ease, color 0.3s ease;
 }
 
 * {
@@ -191,14 +239,17 @@ onMounted(() => {
 }
 
 /* ============================================
-   NAVBAR - MODERN DESIGN
+   NAVBAR - MODERN DESIGN WITH GLASSMORPHISM
    ============================================ */
 .navbar {
   position: sticky;
   top: 0;
   z-index: 999;
-  background: linear-gradient(135deg, #1a3a1a 0%, #245a24 100%);
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15);
+  background: var(--navbar-bg);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border-bottom: 1px solid var(--glass-border);
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
   padding: clamp(0.75rem, 2vw, 1.5rem) clamp(1rem, 3vw, 2rem);
   display: flex;
   align-items: center;
@@ -272,6 +323,7 @@ onMounted(() => {
   transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
   position: relative;
   white-space: nowrap;
+  background: var(--glass-bg);
 }
 
 .nav-link i {
@@ -281,18 +333,42 @@ onMounted(() => {
 
 .nav-link:hover {
   color: #fff;
-  background-color: rgba(74, 222, 128, 0.15);
+  background-color: rgba(110, 231, 183, 0.25);
   transform: translateY(-2px);
+  backdrop-filter: blur(10px);
 }
 
 .nav-link:hover i {
-  transform: scale(1.2);
+  transform: scale(1.2) rotate(5deg);
 }
 
 .nav-link.active {
   color: #fbbf24;
-  background: linear-gradient(135deg, rgba(251, 191, 36, 0.2), rgba(74, 222, 128, 0.1));
-  box-shadow: inset 0 0 20px rgba(251, 191, 36, 0.1);
+  background: linear-gradient(135deg, rgba(251, 191, 36, 0.3), rgba(110, 231, 183, 0.2));
+  box-shadow: 0 8px 16px rgba(251, 191, 36, 0.15);
+  border: 1px solid rgba(251, 191, 36, 0.3);
+}
+
+/* THEME TOGGLE BUTTON */
+.btn-theme-toggle {
+  width: 40px;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(110, 231, 183, 0.15);
+  border: 1px solid rgba(110, 231, 183, 0.3);
+  border-radius: 50%;
+  color: #fbbf24;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  font-size: 1.2rem;
+}
+
+.btn-theme-toggle:hover {
+  background: rgba(110, 231, 183, 0.25);
+  transform: rotate(20deg) scale(1.1);
+  box-shadow: 0 4px 12px rgba(110, 231, 183, 0.2);
 }
 
 /* NAV AUTH SECTION */
@@ -333,9 +409,16 @@ onMounted(() => {
   align-items: center;
   gap: 0.75rem;
   padding: 0.5rem 1rem;
-  background: rgba(74, 222, 128, 0.1);
+  background: rgba(110, 231, 183, 0.15);
   border-radius: 8px;
-  border: 1px solid rgba(74, 222, 128, 0.2);
+  border: 1px solid rgba(110, 231, 183, 0.3);
+  backdrop-filter: blur(10px);
+  transition: all 0.3s ease;
+}
+
+.user-info:hover {
+  background: rgba(110, 231, 183, 0.25);
+  box-shadow: 0 4px 12px rgba(110, 231, 183, 0.15);
 }
 
 .user-avatar {
@@ -420,12 +503,14 @@ onMounted(() => {
   left: 0;
   width: 100%;
   height: 100vh;
-  background: linear-gradient(135deg, #1a3a1a 0%, #245a24 100%);
+  background: var(--navbar-bg);
+  backdrop-filter: blur(20px);
   z-index: 998;
   overflow-y: auto;
   transform: translateX(-100%);
   transition: transform 0.4s cubic-bezier(0.4, 0, 0.2, 1);
   padding-top: clamp(80px, 20vw, 120px);
+  border-right: 1px solid var(--glass-border);
 }
 
 .mobile-menu.open {
