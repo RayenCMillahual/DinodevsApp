@@ -23,23 +23,23 @@
           <span>Memoria de Dinosaurios</span>
           <small>Encuentra las parejas</small>
         </div>
-        
-        <div class="juego-item" @click="proximamente">
+
+        <div class="juego-item" @click="iniciarPuzzleGame">
           <i class="fas fa-puzzle-piece"></i>
           <span>Rompecabezas Dino</span>
-          <small>Próximamente</small>
+          <small>Arma el puzzle</small>
         </div>
-        
-        <div class="juego-item" @click="proximamente">
+
+        <div class="juego-item" @click="iniciarTriviaGame">
           <i class="fas fa-trophy"></i>
           <span>Trivia Jurásica</span>
-          <small>Próximamente</small>
+          <small>Responde preguntas</small>
         </div>
-        
-        <div class="juego-item" @click="proximamente">
+
+        <div class="juego-item" @click="iniciarRaceGame">
           <i class="fas fa-running"></i>
           <span>Carrera Dino</span>
-          <small>Próximamente</small>
+          <small>¡Gana la carrera!</small>
         </div>
       </div>
     </div>
@@ -107,6 +107,123 @@
         </div>
       </div>
     </div>
+
+    <!-- Vista del Trivia Game -->
+    <div v-if="vistaActual === 'trivia'" class="game-wrapper">
+      <TriviaGame
+        ref="triviaGameRef"
+        @game-started="iniciarGameGeneral"
+        @game-finished="onTriviaFinished"
+      />
+
+      <!-- Trivia Game Over Overlay -->
+      <div v-if="juegoTerminado && vistaActual === 'trivia'" class="game-over-overlay">
+        <div class="game-over-content">
+          <h3>¡Trivia Completada!</h3>
+          <div v-if="puntuacionFinal !== null" class="score-section">
+            <div class="score-badge">
+              <div class="score-number">{{ puntuacionFinal }}</div>
+              <div class="score-label">Puntos</div>
+            </div>
+            <p class="score-message">{{ mensajeScore }}</p>
+          </div>
+          <div class="game-stats-summary">
+            <p>Respuestas correctas: {{ triviaStats.correctAnswers }}/{{ triviaStats.totalQuestions }}</p>
+          </div>
+          <div v-if="guardandoPuntaje" class="saving-indicator">
+            <i class="fas fa-spinner-third"></i>
+            <span>Guardando puntuación...</span>
+          </div>
+          <div class="victory-buttons">
+            <button @click="reiniciarJuegoTrivia" class="btn-reiniciar" :disabled="guardandoPuntaje">
+              <i class="fas fa-redo"></i> Jugar de Nuevo
+            </button>
+            <button @click="volverAJuegos" class="btn-volver" :disabled="guardandoPuntaje">
+              <i class="fas fa-home"></i> Volver a Juegos
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Vista del Puzzle Game -->
+    <div v-if="vistaActual === 'puzzle'" class="game-wrapper">
+      <PuzzleGame
+        ref="puzzleGameRef"
+        @game-started="iniciarGameGeneral"
+        @game-finished="onPuzzleFinished"
+      />
+
+      <!-- Puzzle Game Over Overlay -->
+      <div v-if="juegoTerminado && vistaActual === 'puzzle'" class="game-over-overlay">
+        <div class="game-over-content">
+          <h3>¡Puzzle Completado!</h3>
+          <div v-if="puntuacionFinal !== null" class="score-section">
+            <div class="score-badge">
+              <div class="score-number">{{ puntuacionFinal }}</div>
+              <div class="score-label">Puntos</div>
+            </div>
+            <p class="score-message">{{ mensajeScore }}</p>
+          </div>
+          <div class="game-stats-summary">
+            <p>Movimientos: {{ puzzleStats.movements }}</p>
+            <p>Tiempo: {{ formatTime(puzzleStats.time) }}</p>
+          </div>
+          <div v-if="guardandoPuntaje" class="saving-indicator">
+            <i class="fas fa-spinner-third"></i>
+            <span>Guardando puntuación...</span>
+          </div>
+          <div class="victory-buttons">
+            <button @click="reiniciarJuegoPuzzle" class="btn-reiniciar" :disabled="guardandoPuntaje">
+              <i class="fas fa-redo"></i> Jugar de Nuevo
+            </button>
+            <button @click="volverAJuegos" class="btn-volver" :disabled="guardandoPuntaje">
+              <i class="fas fa-home"></i> Volver a Juegos
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Vista del Race Game -->
+    <div v-if="vistaActual === 'race'" class="game-wrapper">
+      <RaceGame
+        ref="raceGameRef"
+        @game-started="iniciarGameGeneral"
+        @game-finished="onRaceFinished"
+      />
+
+      <!-- Race Game Over Overlay -->
+      <div v-if="juegoTerminado && vistaActual === 'race'" class="game-over-overlay">
+        <div class="game-over-content">
+          <h3>¡Carrera Terminada!</h3>
+          <div v-if="puntuacionFinal !== null" class="score-section">
+            <div class="score-badge">
+              <div class="score-number">{{ puntuacionFinal }}</div>
+              <div class="score-label">Puntos</div>
+            </div>
+            <p class="score-message">{{ mensajeScore }}</p>
+          </div>
+          <div class="game-stats-summary">
+            <p v-if="raceStats.winner">¡GANASTE!</p>
+            <p v-else>Posición final: {{ raceStats.position }}</p>
+            <p>Clics: {{ raceStats.clickCount }}</p>
+          </div>
+          <div v-if="guardandoPuntaje" class="saving-indicator">
+            <i class="fas fa-spinner-third"></i>
+            <span>Guardando puntuación...</span>
+          </div>
+          <div class="victory-buttons">
+            <button @click="reiniciarJuegoRace" class="btn-reiniciar" :disabled="guardandoPuntaje">
+              <i class="fas fa-redo"></i> Jugar de Nuevo
+            </button>
+            <button @click="volverAJuegos" class="btn-volver" :disabled="guardandoPuntaje">
+              <i class="fas fa-home"></i> Volver a Juegos
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
   </div>
 </template>
 
@@ -115,13 +232,22 @@ import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useAuth0 } from '@auth0/auth0-vue'
 import { useRouter } from 'vue-router'
 import MemoryGame from '@/components/MemoryGame.vue'
-import { saveMemoryGameScore, calculateScore, getScoreMessage } from '@/services/scoresService'
+import TriviaGame from '@/components/TriviaGame.vue'
+import PuzzleGame from '@/components/PuzzleGame.vue'
+import RaceGame from '@/components/RaceGame.vue'
+import { saveMemoryGameScore, calculateScore as calcMemoryScore, getScoreMessage as getMemoryMessage } from '@/services/scoresService'
+import { saveTriviaScore, calculateScore as calcTriviaScore, getScoreMessage as getTriviaMessage } from '@/services/triviaService'
+import { savePuzzleScore, calculateScore as calcPuzzleScore, getScoreMessage as getPuzzleMessage } from '@/services/puzzleService'
+import { saveRaceScore, calculateScore as calcRaceScore, getScoreMessage as getRaceMessage } from '@/services/raceService'
 
 const { logout } = useAuth0()
 const router = useRouter()
 
 // Referencias
 const memoryGameRef = ref(null)
+const triviaGameRef = ref(null)
+const puzzleGameRef = ref(null)
+const raceGameRef = ref(null)
 
 // Estado de la aplicación
 const vistaActual = ref('juegos')
@@ -129,6 +255,11 @@ const juegoTerminado = ref(false)
 const puntuacionFinal = ref(null)
 const mensajeScore = ref('')
 const guardandoPuntaje = ref(false)
+
+// Game-specific stats
+const triviaStats = ref({ correctAnswers: 0, totalQuestions: 10 })
+const puzzleStats = ref({ movements: 0, time: 0 })
+const raceStats = ref({ winner: false, position: 0, clickCount: 0 })
 
 // Estado de estadísticas
 const intentos = ref(0)
@@ -282,10 +413,37 @@ function iniciarMemoryGame() {
   resetearEstadisticas()
 }
 
+function iniciarTriviaGame() {
+  vistaActual.value = 'trivia'
+  juegoTerminado.value = false
+  puntuacionFinal.value = null
+  mensajeScore.value = ''
+}
+
+function iniciarPuzzleGame() {
+  vistaActual.value = 'puzzle'
+  juegoTerminado.value = false
+  puntuacionFinal.value = null
+  mensajeScore.value = ''
+}
+
+function iniciarRaceGame() {
+  vistaActual.value = 'race'
+  juegoTerminado.value = false
+  puntuacionFinal.value = null
+  mensajeScore.value = ''
+}
+
+function iniciarGameGeneral() {
+  // Generic initialization for any game
+}
+
 function volverAJuegos() {
   vistaActual.value = 'juegos'
   detenerTimer()
   juegoTerminado.value = false
+  puntuacionFinal.value = null
+  mensajeScore.value = ''
 }
 
 function proximamente() {
@@ -359,6 +517,107 @@ function onGameTimeout() {
   detenerTimer()
 }
 
+// Trivia Game Handlers
+async function onTriviaFinished(data) {
+  const { score, correctAnswers, totalQuestions } = data
+
+  triviaStats.value = { correctAnswers, totalQuestions }
+  puntuacionFinal.value = score
+  mensajeScore.value = getTriviaMessage(score, correctAnswers)
+
+  guardandoPuntaje.value = true
+  try {
+    await saveTriviaScore({
+      score: score,
+      correctAnswers: correctAnswers,
+      totalQuestions: totalQuestions,
+      avgResponseTime: 7.5,
+      maxConsecutive: 0
+    })
+  } catch (error) {
+    console.error('Error saving trivia score:', error)
+  } finally {
+    guardandoPuntaje.value = false
+  }
+
+  juegoTerminado.value = true
+}
+
+function reiniciarJuegoTrivia() {
+  juegoTerminado.value = false
+  puntuacionFinal.value = null
+  mensajeScore.value = ''
+  iniciarTriviaGame()
+}
+
+// Puzzle Game Handlers
+async function onPuzzleFinished(data) {
+  const { score, movements, difficulty, time, usedHint } = data
+
+  puzzleStats.value = { movements, time }
+  puntuacionFinal.value = score
+  mensajeScore.value = getPuzzleMessage(score, difficulty)
+
+  guardandoPuntaje.value = true
+  try {
+    await savePuzzleScore({
+      score: score,
+      movements: movements,
+      difficulty: difficulty,
+      time: time,
+      usedHint: usedHint
+    })
+  } catch (error) {
+    console.error('Error saving puzzle score:', error)
+  } finally {
+    guardandoPuntaje.value = false
+  }
+
+  juegoTerminado.value = true
+}
+
+function reiniciarJuegoPuzzle() {
+  juegoTerminado.value = false
+  puntuacionFinal.value = null
+  mensajeScore.value = ''
+  iniciarPuzzleGame()
+}
+
+// Race Game Handlers
+async function onRaceFinished(data) {
+  const { score, position, time, clickCount, winner, competitorCount } = data
+
+  raceStats.value = { winner, position, clickCount }
+  puntuacionFinal.value = score
+  mensajeScore.value = getRaceMessage(winner, score)
+
+  guardandoPuntaje.value = true
+  try {
+    await saveRaceScore({
+      score: score,
+      position: position,
+      time: time,
+      clickCount: clickCount,
+      competitorCount: competitorCount,
+      winner: winner
+    })
+  } catch (error) {
+    console.error('Error saving race score:', error)
+  } finally {
+    guardandoPuntaje.value = false
+  }
+
+  juegoTerminado.value = true
+}
+
+function reiniciarJuegoRace() {
+  juegoTerminado.value = false
+  puntuacionFinal.value = null
+  mensajeScore.value = ''
+  iniciarRaceGame()
+}
+
+// Utility function for memory game
 function reiniciarJuego() {
   juegoTerminado.value = false
   puntuacionFinal.value = null
@@ -369,6 +628,12 @@ function reiniciarJuego() {
   if (memoryGameRef.value && memoryGameRef.value.reiniciarJuego) {
     memoryGameRef.value.reiniciarJuego()
   }
+}
+
+function formatTime(seconds) {
+  const mins = Math.floor(seconds / 60)
+  const secs = seconds % 60
+  return `${mins}:${secs < 10 ? '0' : ''}${secs}`
 }
 
 // Lifecycle hooks
@@ -521,7 +786,8 @@ button:hover {
   box-shadow: 0 8px 16px rgba(0, 0, 0, 0.3);
 }
 
-/* Estilos del wrapper del Memory Game */
+/* Estilos del wrapper genérico para juegos */
+.game-wrapper,
 .memory-game-wrapper {
   position: relative;
   max-width: 800px;
