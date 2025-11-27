@@ -4,6 +4,9 @@
       <button v-if="vistaActual === 'memoria'" @click="volverAJuegos">
         <i class="fas fa-arrow-left"></i> Volver a Juegos
       </button>
+      <button @click="openProfileView" class="btn-profile">
+        <i class="fas fa-user-circle"></i> Mi Perfil
+      </button>
       <button @click="cerrarSesion">
         <i class="fas fa-sign-out-alt"></i> Cerrar Sesión
       </button>
@@ -224,6 +227,29 @@
         </div>
       </div>
     </div>
+
+    <!-- Notification Component -->
+    <GameNotification
+      v-if="notificationVisible"
+      :type="notificationType"
+      :gameName="notificationData.gameName"
+      :score="notificationData.score"
+      :points="notificationData.points"
+      :visible="notificationVisible"
+      @retry="handleNotificationRetry"
+      @menu="handleNotificationMenu"
+      @update-visible="notificationVisible = $event"
+    />
+
+    <!-- User Profile Component -->
+    <div v-if="showProfile" class="profile-overlay" @click="showProfile = false">
+      <div class="profile-container" @click.stop>
+        <button class="close-profile-btn" @click="showProfile = false">
+          <i class="fas fa-times"></i>
+        </button>
+        <UserProfile />
+      </div>
+    </div>
   </div>
 </template>
 
@@ -235,13 +261,17 @@ import MemoryGame from '@/components/MemoryGame.vue'
 import TriviaGame from '@/components/TriviaGame.vue'
 import PuzzleGame from '@/components/PuzzleGame.vue'
 import RaceGame from '@/components/RaceGame.vue'
-import { saveMemoryGameScore, calculateScore as calcMemoryScore, getScoreMessage as getMemoryMessage } from '@/services/scoresService'
+import GameNotification from '@/components/GameNotification.vue'
+import UserProfile from '@/components/UserProfile.vue'
+import { saveMemoryGameScore, calculateScore, getScoreMessage } from '@/services/scoresService'
 import { saveTriviaScore, calculateScore as calcTriviaScore, getScoreMessage as getTriviaMessage } from '@/services/triviaService'
 import { savePuzzleScore, calculateScore as calcPuzzleScore, getScoreMessage as getPuzzleMessage } from '@/services/puzzleService'
 import { saveRaceScore, calculateScore as calcRaceScore, getScoreMessage as getRaceMessage } from '@/services/raceService'
+import { useUserStats } from '@/composables/useUserStats'
 
 const { logout } = useAuth0()
 const router = useRouter()
+const { recordGameScore, loadUserStats, totalPoints } = useUserStats()
 
 // Referencias
 const memoryGameRef = ref(null)
@@ -255,6 +285,19 @@ const juegoTerminado = ref(false)
 const puntuacionFinal = ref(null)
 const mensajeScore = ref('')
 const guardandoPuntaje = ref(false)
+
+// Notification state
+const notificationVisible = ref(false)
+const notificationType = ref('win') // 'win' o 'loss'
+const notificationData = ref({
+  gameName: '',
+  score: 0,
+  points: 0,
+  message: ''
+})
+
+// Profile view state
+const showProfile = ref(false)
 
 // Game-specific stats
 const triviaStats = ref({ correctAnswers: 0, totalQuestions: 10 })
@@ -498,6 +541,23 @@ async function onGameFinished(data) {
       attempts: attempts,
       completed: true
     })
+
+    // Record game score for user stats
+    const result = await recordGameScore({
+      gameName: 'Memoria de Dinosaurios',
+      gameType: 'memory',
+      score: score,
+      result: 'win', // Memory game always counts as win if completed
+      metadata: {
+        attempts: attempts,
+        timeRemaining: timeRemaining
+      }
+    })
+
+    // Show notification with points gained
+    if (result.success) {
+      showNotification('win', 'Memoria de Dinosaurios', score, result.pointsGained)
+    }
   } catch (error) {
     console.error('Error saving score:', error)
     // El juego aún se marca como terminado incluso si falla el guardado
@@ -525,6 +585,10 @@ async function onTriviaFinished(data) {
   puntuacionFinal.value = score
   mensajeScore.value = getTriviaMessage(score, correctAnswers)
 
+  // Determine if win/loss based on correct answers
+  const isWin = correctAnswers >= (totalQuestions / 2) // 50% correct = win
+  const result = isWin ? 'win' : 'loss'
+
   guardandoPuntaje.value = true
   try {
     await saveTriviaScore({
@@ -534,6 +598,28 @@ async function onTriviaFinished(data) {
       avgResponseTime: 7.5,
       maxConsecutive: 0
     })
+
+    // Record game score for user stats
+    const statsResult = await recordGameScore({
+      gameName: 'Trivia Jurásica',
+      gameType: 'trivia',
+      score: score,
+      result: result,
+      metadata: {
+        correctAnswers: correctAnswers,
+        totalQuestions: totalQuestions
+      }
+    })
+
+    // Show notification with points gained or lost
+    if (statsResult.success) {
+      showNotification(
+        result,
+        'Trivia Jurásica',
+        score,
+        statsResult.pointsGained
+      )
+    }
   } catch (error) {
     console.error('Error saving trivia score:', error)
   } finally {
@@ -558,6 +644,11 @@ async function onPuzzleFinished(data) {
   puntuacionFinal.value = score
   mensajeScore.value = getPuzzleMessage(score, difficulty)
 
+  // Puzzle is always a win if completed
+  // But we can grade based on movements/difficulty
+  const isWin = true
+  const result = isWin ? 'win' : 'loss'
+
   guardandoPuntaje.value = true
   try {
     await savePuzzleScore({
@@ -567,6 +658,30 @@ async function onPuzzleFinished(data) {
       time: time,
       usedHint: usedHint
     })
+
+    // Record game score for user stats
+    const statsResult = await recordGameScore({
+      gameName: 'Rompecabezas Dino',
+      gameType: 'puzzle',
+      score: score,
+      result: result,
+      metadata: {
+        movements: movements,
+        difficulty: difficulty,
+        time: time,
+        usedHint: usedHint
+      }
+    })
+
+    // Show notification with points gained
+    if (statsResult.success) {
+      showNotification(
+        result,
+        'Rompecabezas Dino',
+        score,
+        statsResult.pointsGained
+      )
+    }
   } catch (error) {
     console.error('Error saving puzzle score:', error)
   } finally {
@@ -591,6 +706,9 @@ async function onRaceFinished(data) {
   puntuacionFinal.value = score
   mensajeScore.value = getRaceMessage(winner, score)
 
+  // Determine win/loss based on winner flag
+  const result = winner ? 'win' : 'loss'
+
   guardandoPuntaje.value = true
   try {
     await saveRaceScore({
@@ -601,6 +719,30 @@ async function onRaceFinished(data) {
       competitorCount: competitorCount,
       winner: winner
     })
+
+    // Record game score for user stats
+    const statsResult = await recordGameScore({
+      gameName: 'Carrera Dino',
+      gameType: 'race',
+      score: score,
+      result: result,
+      metadata: {
+        position: position,
+        time: time,
+        clickCount: clickCount,
+        competitorCount: competitorCount
+      }
+    })
+
+    // Show notification with points gained or lost
+    if (statsResult.success) {
+      showNotification(
+        result,
+        'Carrera Dino',
+        score,
+        statsResult.pointsGained
+      )
+    }
   } catch (error) {
     console.error('Error saving race score:', error)
   } finally {
@@ -636,7 +778,52 @@ function formatTime(seconds) {
   return `${mins}:${secs < 10 ? '0' : ''}${secs}`
 }
 
+// Notification handlers
+function showNotification(type, gameName, score, points) {
+  notificationType.value = type
+  notificationData.value = {
+    gameName: gameName,
+    score: score,
+    points: points,
+    message: ''
+  }
+  notificationVisible.value = true
+}
+
+function handleNotificationRetry() {
+  notificationVisible.value = false
+  // Restart the current game based on vistaActual
+  switch (vistaActual.value) {
+    case 'memoria':
+      reiniciarJuego()
+      break
+    case 'trivia':
+      reiniciarJuegoTrivia()
+      break
+    case 'puzzle':
+      reiniciarJuegoPuzzle()
+      break
+    case 'race':
+      reiniciarJuegoRace()
+      break
+  }
+}
+
+function handleNotificationMenu() {
+  notificationVisible.value = false
+  volverAJuegos()
+}
+
+function openProfileView() {
+  showProfile.value = true
+}
+
 // Lifecycle hooks
+onMounted(() => {
+  // Load user stats when component mounts
+  loadUserStats()
+})
+
 onUnmounted(() => {
   detenerTimer()
 })
@@ -679,6 +866,17 @@ button {
 
 button:hover {
   background-color: #5b8e6b;
+}
+
+.btn-profile {
+  background: linear-gradient(135deg, #4ade80, #22c55e);
+  color: #172c10;
+  font-weight: 600;
+}
+
+.btn-profile:hover {
+  background: linear-gradient(135deg, #22c55e, #16a34a);
+  box-shadow: 0 4px 12px rgba(74, 222, 128, 0.4);
 }
 
 /* Estilos de la vista principal */
@@ -1242,6 +1440,91 @@ button:hover {
   .btn-reiniciar, .btn-volver {
     padding: 8px 12px;
     font-size: 0.8rem;
+  }
+}
+
+/* Profile Overlay Styles */
+.profile-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: rgba(0, 0, 0, 0.7);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 3000;
+  animation: fadeIn 0.3s ease-in;
+}
+
+.profile-container {
+  position: relative;
+  background: #2e4d3d;
+  border-radius: 20px;
+  max-width: 900px;
+  width: 90%;
+  max-height: 90vh;
+  overflow-y: auto;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+  animation: slideUp 0.3s ease-out;
+}
+
+.close-profile-btn {
+  position: absolute;
+  top: 20px;
+  right: 20px;
+  background: linear-gradient(135deg, #4ade80, #22c55e);
+  color: #172c10;
+  border: none;
+  width: 50px;
+  height: 50px;
+  border-radius: 50%;
+  font-size: 1.5rem;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.3s ease, box-shadow 0.3s ease;
+  z-index: 3001;
+  box-shadow: 0 4px 12px rgba(74, 222, 128, 0.3);
+}
+
+.close-profile-btn:hover {
+  transform: scale(1.1);
+  box-shadow: 0 6px 16px rgba(74, 222, 128, 0.5);
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes slideUp {
+  from {
+    opacity: 0;
+    transform: translateY(50px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (max-width: 768px) {
+  .profile-container {
+    width: 95%;
+    max-height: 95vh;
+  }
+
+  .close-profile-btn {
+    width: 45px;
+    height: 45px;
+    font-size: 1.2rem;
   }
 }
 </style>
