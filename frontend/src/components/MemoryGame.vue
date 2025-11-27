@@ -44,140 +44,123 @@
   </div>
 </template>
 
-<script>
-import dino1 from '@/assets/dino1.png';
-import dino2 from '@/assets/dino2.png';
-import dino3 from '@/assets/dino3.png';
+<script setup>
+import { ref, computed, onBeforeUnmount } from 'vue'
+import dino1 from '@/assets/dino1.png'
+import dino2 from '@/assets/dino2.png'
+import dino3 from '@/assets/dino3.png'
+import { useTimer } from '@/composables/useTimer'
 
-export default {
-  emits: ['game-started', 'card-flipped', 'game-finished', 'game-timeout'],
-  data() {
-    return {
-      gameKey: 0,
-      cards: [
-        { image: dino1, flipped: false, matched: false },
-        { image: dino1, flipped: false, matched: false },
-        { image: dino2, flipped: false, matched: false },
-        { image: dino2, flipped: false, matched: false },
-        { image: dino3, flipped: false, matched: false },
-        { image: dino3, flipped: false, matched: false },
-      ],
-      flippedCards: [],
-      gameOver: false,
-      gameStarted: false,
-      timeRemaining: 60,
-      timerInterval: null,
-      timeoutGameOver: false,
-      attemptCount: 0,
-    };
-  },
-  computed: {
-    shuffledCards() {
-      return this.shuffleCards([...this.cards]);
-    }
-  },
-  methods: {
-    formatTime(seconds) {
-      const mins = Math.floor(seconds / 60);
-      const secs = seconds % 60;
-      return `${mins}:${secs < 10 ? '0' : ''}${secs}`;
-    },
-    startTimer() {
-      if (this.timerInterval) return;
-      this.timerInterval = setInterval(() => {
-        this.timeRemaining--;
-        if (this.timeRemaining <= 0) {
-          this.handleTimeout();
-        }
-      }, 1000);
-    },
-    handleTimeout() {
-      if (this.timerInterval) {
-        clearInterval(this.timerInterval);
-        this.timerInterval = null;
-      }
-      this.timeoutGameOver = true;
-      this.$emit('game-timeout', { attemptCount: this.attemptCount });
-    },
-    shuffleCards(cards) {
-      // Fisher-Yates shuffle algorithm
-      for (let i = cards.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
-        [cards[i], cards[j]] = [cards[j], cards[i]];
-      }
-      return cards;
-    },
-    flipCard(card) {
-      if (this.flippedCards.length === 2 || card.flipped || card.matched || this.timeoutGameOver) return;
+const emit = defineEmits(['game-started', 'card-flipped', 'game-finished', 'game-timeout'])
 
-      if (!this.gameStarted) {
-        this.gameStarted = true;
-        this.startTimer();
-        this.$emit('game-started');
-      }
+const gameKey = ref(0)
+const cards = ref([
+  { image: dino1, flipped: false, matched: false },
+  { image: dino1, flipped: false, matched: false },
+  { image: dino2, flipped: false, matched: false },
+  { image: dino2, flipped: false, matched: false },
+  { image: dino3, flipped: false, matched: false },
+  { image: dino3, flipped: false, matched: false },
+])
+const flippedCards = ref([])
+const gameOver = ref(false)
+const gameStarted = ref(false)
+const timeoutGameOver = ref(false)
+const attemptCount = ref(0)
+const matchTimeout = ref(null)
 
-      card.flipped = true;
-      this.flippedCards.push(card);
+const { timeRemaining, isRunning: timerRunning, start: startTimer, stop: stopTimer } = useTimer(
+  60,
+  null,
+  handleTimeout
+)
 
-      if (this.flippedCards.length === 2) {
-        this.$emit('card-flipped');
-        this.attemptCount++;
-        setTimeout(this.checkMatch, 1000);
-      }
-    },
-    checkMatch() {
-      const [card1, card2] = this.flippedCards;
+const shuffledCards = computed(() => shuffleCards([...cards.value]))
 
-      if (card1.image === card2.image) {
-        card1.matched = true;
-        card2.matched = true;
-      } else {
-        card1.flipped = false;
-        card2.flipped = false;
-      }
+function formatTime(seconds) {
+  const mins = Math.floor(seconds / 60)
+  const secs = seconds % 60
+  return `${mins}:${secs < 10 ? '0' : ''}${secs}`
+}
 
-      this.flippedCards = [];
-
-      if (this.cards.every(card => card.matched)) {
-        this.gameOver = true;
-        if (this.timerInterval) {
-          clearInterval(this.timerInterval);
-          this.timerInterval = null;
-        }
-        this.$emit('game-finished', {
-          timeRemaining: this.timeRemaining,
-          attempts: this.attemptCount
-        });
-      }
-    },
-    reiniciarJuego() {
-      if (this.timerInterval) {
-        clearInterval(this.timerInterval);
-        this.timerInterval = null;
-      }
-      this.cards.forEach(card => {
-        card.flipped = false;
-        card.matched = false;
-      });
-      this.flippedCards = [];
-      this.gameOver = false;
-      this.gameStarted = false;
-      this.timeRemaining = 60;
-      this.timeoutGameOver = false;
-      this.attemptCount = 0;
-      this.gameKey++;
-    },
-    restartGame() {
-      this.reiniciarJuego();
-    }
-  },
-  beforeUnmount() {
-    if (this.timerInterval) {
-      clearInterval(this.timerInterval);
-      this.timerInterval = null;
-    }
+function shuffleCards(cardsArray) {
+  for (let i = cardsArray.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [cardsArray[i], cardsArray[j]] = [cardsArray[j], cardsArray[i]]
   }
-};
+  return cardsArray
+}
+
+function handleTimeout() {
+  timeoutGameOver.value = true
+  emit('game-timeout', { attemptCount: attemptCount.value })
+}
+
+function flipCard(card) {
+  if (flippedCards.value.length === 2 || card.flipped || card.matched || timeoutGameOver.value) return
+
+  if (!gameStarted.value) {
+    gameStarted.value = true
+    startTimer()
+    emit('game-started')
+  }
+
+  card.flipped = true
+  flippedCards.value.push(card)
+
+  if (flippedCards.value.length === 2) {
+    emit('card-flipped')
+    attemptCount.value++
+    matchTimeout.value = setTimeout(checkMatch, 1000)
+  }
+}
+
+function checkMatch() {
+  const [card1, card2] = flippedCards.value
+
+  if (card1.image === card2.image) {
+    card1.matched = true
+    card2.matched = true
+  } else {
+    card1.flipped = false
+    card2.flipped = false
+  }
+
+  flippedCards.value = []
+
+  if (cards.value.every(card => card.matched)) {
+    gameOver.value = true
+    stopTimer()
+    emit('game-finished', {
+      timeRemaining: timeRemaining.value,
+      attempts: attemptCount.value
+    })
+  }
+}
+
+function restartGame() {
+  stopTimer()
+  if (matchTimeout.value) {
+    clearTimeout(matchTimeout.value)
+  }
+  cards.value.forEach(card => {
+    card.flipped = false
+    card.matched = false
+  })
+  flippedCards.value = []
+  gameOver.value = false
+  gameStarted.value = false
+  timeoutGameOver.value = false
+  attemptCount.value = 0
+  gameKey.value++
+}
+
+onBeforeUnmount(() => {
+  stopTimer()
+  if (matchTimeout.value) {
+    clearTimeout(matchTimeout.value)
+  }
+})
 </script>
 
 <style scoped>

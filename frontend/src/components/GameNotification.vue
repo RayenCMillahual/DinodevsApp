@@ -298,14 +298,26 @@ function onMenu() {
   animation: confetti-fall 3s ease-out forwards;
 }
 
-@for $i from 1 through 20 {
-  .confetti-piece:nth-child(#{$i}) {
-    left: #{random(100)}%;
-    top: -10px;
-    animation-delay: #{$i * 0.1}s;
-    opacity: #{0.5 + random(50) / 100};
-  }
-}
+.confetti-piece:nth-child(1) { left: 5%; top: -10px; animation-delay: 0.1s; opacity: 0.7; }
+.confetti-piece:nth-child(2) { left: 10%; top: -10px; animation-delay: 0.2s; opacity: 0.8; }
+.confetti-piece:nth-child(3) { left: 15%; top: -10px; animation-delay: 0.3s; opacity: 0.6; }
+.confetti-piece:nth-child(4) { left: 20%; top: -10px; animation-delay: 0.4s; opacity: 0.9; }
+.confetti-piece:nth-child(5) { left: 25%; top: -10px; animation-delay: 0.5s; opacity: 0.7; }
+.confetti-piece:nth-child(6) { left: 30%; top: -10px; animation-delay: 0.6s; opacity: 0.8; }
+.confetti-piece:nth-child(7) { left: 35%; top: -10px; animation-delay: 0.7s; opacity: 0.6; }
+.confetti-piece:nth-child(8) { left: 40%; top: -10px; animation-delay: 0.8s; opacity: 0.9; }
+.confetti-piece:nth-child(9) { left: 45%; top: -10px; animation-delay: 0.9s; opacity: 0.7; }
+.confetti-piece:nth-child(10) { left: 50%; top: -10px; animation-delay: 1s; opacity: 0.8; }
+.confetti-piece:nth-child(11) { left: 55%; top: -10px; animation-delay: 1.1s; opacity: 0.6; }
+.confetti-piece:nth-child(12) { left: 60%; top: -10px; animation-delay: 1.2s; opacity: 0.9; }
+.confetti-piece:nth-child(13) { left: 65%; top: -10px; animation-delay: 1.3s; opacity: 0.7; }
+.confetti-piece:nth-child(14) { left: 70%; top: -10px; animation-delay: 1.4s; opacity: 0.8; }
+.confetti-piece:nth-child(15) { left: 75%; top: -10px; animation-delay: 1.5s; opacity: 0.6; }
+.confetti-piece:nth-child(16) { left: 80%; top: -10px; animation-delay: 1.6s; opacity: 0.9; }
+.confetti-piece:nth-child(17) { left: 85%; top: -10px; animation-delay: 1.7s; opacity: 0.7; }
+.confetti-piece:nth-child(18) { left: 90%; top: -10px; animation-delay: 1.8s; opacity: 0.8; }
+.confetti-piece:nth-child(19) { left: 95%; top: -10px; animation-delay: 1.9s; opacity: 0.6; }
+.confetti-piece:nth-child(20) { left: 98%; top: -10px; animation-delay: 2s; opacity: 0.9; }
 
 /* Animations */
 @keyframes slideInScale {

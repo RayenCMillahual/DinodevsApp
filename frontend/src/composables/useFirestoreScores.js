@@ -39,7 +39,6 @@ export function useFirestoreScores() {
    */
   const initializeUserProfile = async () => {
     if (!isAuthenticated.value || !user.value) {
-      console.warn('⚠️ Usuario no autenticado')
       return
     }
 
@@ -61,18 +60,13 @@ export function useFirestoreScores() {
 
       // Cargar perfil
       userProfile.value = await getUserProfile(userId.value)
-      console.log('✅ Perfil del usuario cargado:', userProfile.value)
     } catch (err) {
       error.value = err.message
-      console.error('❌ Error inicializando perfil:', err)
     } finally {
       loading.value = false
     }
   }
 
-  /**
-   * Guardar puntuación de un juego
-   */
   const saveScore = async (gameType, score, won = false, gameData = {}) => {
     if (!userId.value) {
       error.value = 'Usuario no autenticado'
@@ -91,21 +85,15 @@ export function useFirestoreScores() {
 
       // Recargar perfil
       userProfile.value = await getUserProfile(userId.value)
-
-      console.log('✅ Puntuación guardada en Firestore')
       return result
     } catch (err) {
       error.value = err.message
-      console.error('❌ Error guardando puntuación:', err)
       throw err
     } finally {
       loading.value = false
     }
   }
 
-  /**
-   * Cargar puntuaciones del usuario
-   */
   const loadUserScores = async (gameType = null) => {
     if (!userId.value) {
       error.value = 'Usuario no autenticado'
@@ -117,54 +105,39 @@ export function useFirestoreScores() {
       error.value = null
 
       userScores.value = await getUserScores(userId.value, gameType)
-      console.log('✅ Puntuaciones cargadas:', userScores.value.length)
     } catch (err) {
       error.value = err.message
-      console.error('❌ Error cargando puntuaciones:', err)
     } finally {
       loading.value = false
     }
   }
 
-  /**
-   * Cargar leaderboard de un juego específico
-   */
   const loadGameLeaderboard = async (gameType) => {
     try {
       loading.value = true
       error.value = null
 
       gameLeaderboard.value = await getGameLeaderboard(gameType, 10)
-      console.log('✅ Leaderboard del juego cargado:', gameType)
     } catch (err) {
       error.value = err.message
-      console.error('❌ Error cargando leaderboard:', err)
     } finally {
       loading.value = false
     }
   }
 
-  /**
-   * Cargar leaderboard global
-   */
   const loadGlobalLeaderboard = async () => {
     try {
       loading.value = true
       error.value = null
 
       globalLeaderboard.value = await getGlobalLeaderboard(10)
-      console.log('✅ Leaderboard global cargado')
     } catch (err) {
       error.value = err.message
-      console.error('❌ Error cargando leaderboard global:', err)
     } finally {
       loading.value = false
     }
   }
 
-  /**
-   * Cargar estadísticas de un juego
-   */
   const loadGameStats = async (gameType) => {
     if (!userId.value) {
       error.value = 'Usuario no autenticado'
@@ -177,19 +150,14 @@ export function useFirestoreScores() {
 
       const stats = await getGameStats(userId.value, gameType)
       gameStats.value[gameType] = stats
-      console.log('✅ Estadísticas del juego cargadas:', gameType)
       return stats
     } catch (err) {
       error.value = err.message
-      console.error('❌ Error cargando estadísticas:', err)
     } finally {
       loading.value = false
     }
   }
 
-  /**
-   * Agregar puntos al usuario
-   */
   const addPoints = async (points) => {
     if (!userId.value) {
       error.value = 'Usuario no autenticado'
@@ -204,28 +172,21 @@ export function useFirestoreScores() {
 
       // Recargar perfil
       userProfile.value = await getUserProfile(userId.value)
-      console.log('✅ Puntos agregados:', points)
     } catch (err) {
       error.value = err.message
-      console.error('❌ Error agregando puntos:', err)
     } finally {
       loading.value = false
     }
   }
 
-  /**
-   * Recargar datos del usuario
-   */
   const refreshUserProfile = async () => {
     if (!userId.value) return
 
     try {
       loading.value = true
       userProfile.value = await getUserProfile(userId.value)
-      console.log('✅ Perfil refrescado')
     } catch (err) {
       error.value = err.message
-      console.error('❌ Error refrescando perfil:', err)
     } finally {
       loading.value = false
     }

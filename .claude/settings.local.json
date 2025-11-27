@@ -4,7 +4,10 @@
       "Bash(cat:*)",
       "Bash(npm ls:*)",
       "Bash(git add:*)",
-      "Bash(git commit:*)"
+      "Bash(git commit:*)",
+      "Bash(dir:*)",
+      "Bash(npm cache clean:*)",
+      "Bash(git rev-list:*)"
     ],
     "deny": [],
     "ask": []

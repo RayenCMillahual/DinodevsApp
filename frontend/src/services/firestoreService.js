@@ -72,10 +72,8 @@ export async function createUserProfile(userId, userData) {
     }
 
     await setDoc(userRef, profileData, { merge: true })
-    console.log('✅ Perfil de usuario creado:', userId)
     return profileData
   } catch (error) {
-    console.error('❌ Error creando perfil:', error)
     throw error
   }
 }
@@ -94,11 +92,9 @@ export async function getUserProfile(userId) {
         ...userSnap.data()
       }
     } else {
-      console.log('⚠️ Usuario no encontrado:', userId)
       return null
     }
   } catch (error) {
-    console.error('❌ Error obteniendo perfil:', error)
     throw error
   }
 }
@@ -152,19 +148,12 @@ export async function saveGameScore(userId, gameType, scoreData) {
 
     await updateDoc(userRef, updateData)
 
-    console.log('✅ Puntuación guardada:', {
-      userId,
-      gameType,
-      score: scoreData.score
-    })
-
     return {
       success: true,
       scoreId: scoreDocRef.id,
       message: '¡Puntuación guardada correctamente!'
     }
   } catch (error) {
-    console.error('❌ Error guardando puntuación:', error)
     throw error
   }
 }
@@ -203,10 +192,8 @@ export async function getUserScores(userId, gameType = null, limitCount = 50) {
       })
     })
 
-    console.log(`✅ Puntuaciones obtenidas (${gameType || 'todas'}):`, scores.length)
     return scores
   } catch (error) {
-    console.error('❌ Error obteniendo puntuaciones:', error)
     throw error
   }
 }
@@ -262,10 +249,8 @@ export async function getGameLeaderboard(gameType, limitCount = 10) {
       })
     )
 
-    console.log(`✅ Leaderboard obtenido (${gameType}):`, leaderboardWithNames.length)
     return leaderboardWithNames
   } catch (error) {
-    console.error('❌ Error obteniendo leaderboard:', error)
     throw error
   }
 }
@@ -292,10 +277,8 @@ export async function getGlobalLeaderboard(limitCount = 10) {
       })
     })
 
-    console.log('✅ Leaderboard global obtenido:', leaderboard.length)
     return leaderboard
   } catch (error) {
-    console.error('❌ Error obteniendo leaderboard global:', error)
     throw error
   }
 }
@@ -327,7 +310,6 @@ export async function getGameStats(userId, gameType) {
       averageScore: stats.games > 0 ? Math.round(stats.totalPoints / stats.games) : 0
     }
   } catch (error) {
-    console.error('❌ Error obteniendo estadísticas del juego:', error)
     throw error
   }
 }
@@ -343,13 +325,11 @@ export async function updateUserPoints(userId, pointsToAdd) {
       totalPoints: increment(pointsToAdd)
     })
 
-    console.log('✅ Puntos actualizados:', pointsToAdd)
     return {
       success: true,
       message: `+${pointsToAdd} puntos agregados`
     }
   } catch (error) {
-    console.error('❌ Error actualizando puntos:', error)
     throw error
   }
 }
@@ -373,13 +353,11 @@ export async function resetUserStats(userId) {
       }
     })
 
-    console.log('✅ Estadísticas reseteadas:', userId)
     return {
       success: true,
       message: 'Estadísticas reseteadas correctamente'
     }
   } catch (error) {
-    console.error('❌ Error reseteando estadísticas:', error)
     throw error
   }
 }
