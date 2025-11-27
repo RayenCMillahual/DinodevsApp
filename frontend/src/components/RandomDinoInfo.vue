@@ -50,7 +50,10 @@ export default {
     this.intervalo = setInterval(this.siguienteDato, 6000);
   },
   beforeUnmount() {
-    clearInterval(this.intervalo);
+    if (this.intervalo) {
+      clearInterval(this.intervalo);
+      this.intervalo = null;
+    }
   }
 };
 </script>

@@ -20,13 +20,25 @@
 
 <script setup>
 import { RouterLink, RouterView } from 'vue-router'
-import { ref } from 'vue'
+import { ref, onMounted } from 'vue'
+import { useAuth0 } from '@auth0/auth0-vue'
 
 const isMenuOpen = ref(false)
+const { isAuthenticated, loginWithRedirect, user, getAccessTokenSilently } = useAuth0()
 
 function toggleMenu() {
   isMenuOpen.value = !isMenuOpen.value
 }
+
+// Exponer Auth0 globalmente para uso en router guards
+onMounted(() => {
+  window.__auth0Instance = {
+    isAuthenticated,
+    loginWithRedirect,
+    user,
+    getAccessTokenSilently
+  }
+})
 </script>
 
 <style scoped>
@@ -103,7 +115,7 @@ nav a {
 }
 
 nav a:hover {
-  cursor: url('src/assets/garra2.png'), default;
+  cursor: pointer;
   color: #4ade80;
   background-color: rgba(33, 143, 36, 0.1);
 }

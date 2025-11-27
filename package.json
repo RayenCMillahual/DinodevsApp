@@ -4,9 +4,10 @@
   "main": "index.js",
   "scripts": {
     "start": "concurrently \"npm run start:backend\" \"npm run dev --prefix frontend\"",
-    "start:backend": "cd backend && npm run start",
+    "start:backend": "cd functions && npm run serve",
     "start:frontend": "cd frontend && npm run dev",
-    "dev": "vite"
+    "dev": "vite",
+    "deploy": "firebase deploy --only functions"
   },
   "keywords": [],
   "author": "",

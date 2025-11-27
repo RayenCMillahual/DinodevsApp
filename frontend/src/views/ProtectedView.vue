@@ -9,32 +9,28 @@
 </template>
 
 <script setup>
-import { ref } from 'vue';
-import { useAuth0 } from '@auth0/auth0-vue';
-import api from '@/services/api';
+import { ref } from 'vue'
+import { useAuth0 } from '@auth0/auth0-vue'
+import { apiFetch } from '@/services/api'
 
-const data = ref(null);
-const loading = ref(false);
-const { getAccessTokenSilently, isAuthenticated } = useAuth0();
+const data = ref(null)
+const loading = ref(false)
+const { isAuthenticated } = useAuth0()
 
 async function fetchData() {
   if (!isAuthenticated.value) {
-    alert('Debes iniciar sesión primero');
-    return;
+    alert('Debes iniciar sesión primero')
+    return
   }
-
-  loading.value = true;
+  loading.value = true
   try {
-    const token = await getAccessTokenSilently();
-    const resp = await api.get('/protected/data', {
-      headers: { Authorization: `Bearer ${token}` },
-    });
-    data.value = resp.data;
+    const resp = await apiFetch('/protected/data', { method: 'GET' })
+    data.value = resp
   } catch (e) {
-    if (e.response?.status === 401) alert('No autorizado');
-    else console.error(e);
+    alert(e.message || 'No autorizado')
+    console.error(e)
   } finally {
-    loading.value = false;
+    loading.value = false
   }
 }
 </script>

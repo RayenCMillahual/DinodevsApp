@@ -1,72 +1,76 @@
-// frontend/src/router/index.js - VERSIÓN CORREGIDA
 import { createRouter, createWebHistory } from 'vue-router';
-import { useAuth0 } from '@auth0/auth0-vue';
 import DinoHome from '@/views/DinoHome.vue';
 import DinoJuegos from '@/views/DinoJuegos.vue';
 import DinoInformacion from '@/views/DinoInformacion.vue';
 import MemoryGame from '@/components/MemoryGame.vue';
 import RegisterPrompt from '@/views/RegisterPrompt.vue';
+import Error401 from '@/pages/Error401.vue';
 
-// Función helper para verificar email
+// Helper para obtener instancia de Auth0 desde localStorage (set por App.vue)
+function getAuth0Instance() {
+  return window.__auth0Instance;
+}
+
 async function checkEmailVerification(user, getAccessTokenSilently) {
   try {
-    // Primero verificar en el objeto user local
-    if (user.value?.email_verified) {
-      return true;
-    }
-    
-    // Si no está verificado localmente, consultar al backend
-    const token = await getAccessTokenSilently({ 
+    if (user.value?.email_verified) return true
+
+    const token = await getAccessTokenSilently({
+      authorizationParams: { audience: import.meta.env.VITE_AUTH0_AUDIENCE },
       cacheMode: 'off',
-      ignoreCache: true 
-    });
-    
-    const response = await fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:4000'}/api/auth/check-verification`, {
+      ignoreCache: true
+    })
+
+    const API = import.meta.env.VITE_API_BASE
+    const response = await fetch(`${API}/auth/check-verification`, {
       method: 'GET',
       headers: {
-        'Authorization': `Bearer ${token}`,
+        Authorization: `Bearer ${token}`,
         'Content-Type': 'application/json'
       }
-    });
-    
+    })
+
     if (response.ok) {
-      const data = await response.json();
-      return data.email_verified || false;
+      const data = await response.json()
+      return !!data.email_verified
     }
-    
-    return false;
-  } catch (error) {
-    console.error('Error verificando email:', error);
-    return false;
+    return false
+  } catch (e) {
+    console.error('Error verificando email:', e)
+    return false
   }
 }
 
-// Guard para rutas protegidas que requieren autenticación y email verificado
 async function requiresEmailVerification(to, from, next) {
-  const { isAuthenticated, loginWithRedirect, user, getAccessTokenSilently } = useAuth0();
-  
+  const auth0 = getAuth0Instance();
+
+  if (!auth0) {
+    // Auth0 aún no está listo, redirigir a home
+    next('/');
+    return;
+  }
+
   try {
     // Si no está autenticado, redirigir al login
-    if (!isAuthenticated.value) {
-      await loginWithRedirect({ 
+    if (!auth0.isAuthenticated.value) {
+      await auth0.loginWithRedirect({
         appState: { target: to.fullPath },
         authorizationParams: {
-          // CORRECCIÓN: usar window.location.origin en lugar de hardcodear
           redirect_uri: `${window.location.origin}/callback`
         }
       });
       return;
     }
-    
+
     // Verificar si el email está verificado
-    const emailVerified = await checkEmailVerification(user, getAccessTokenSilently);
-    
+    const emailVerified = await checkEmailVerification(auth0.user, auth0.getAccessTokenSilently);
+
     if (!emailVerified) {
       // Si el email no está verificado, redirigir a RegisterPrompt
       next('/register-prompt');
       return;
     }
-    
+
     // Si todo está bien, permitir acceso
     next();
   } catch (error) {
@@ -78,19 +82,24 @@ async function requiresEmailVerification(to, from, next) {
 
 // Guard solo para autenticación (sin verificar email)
 async function requiresAuth(to, from, next) {
-  const { isAuthenticated, loginWithRedirect } = useAuth0();
-  
-  if (!isAuthenticated.value) {
-    await loginWithRedirect({ 
+  const auth0 = getAuth0Instance();
+
+  if (!auth0) {
+    // Auth0 aún no está listo, redirigir a home
+    next('/');
+    return;
+  }
+
+  if (!auth0.isAuthenticated.value) {
+    await auth0.loginWithRedirect({
       appState: { target: to.fullPath },
       authorizationParams: {
-        // CORRECCIÓN: usar window.location.origin
         redirect_uri: `${window.location.origin}/callback`
       }
     });
     return;
   }
-  
+
   next();
 }
 
@@ -98,16 +107,33 @@ const routes = [
   { 
     path: '/', 
     component: DinoHome,
-    name: 'home'
+    name: 'home',
+    meta: {
+      title: 'Inicio - DinosDevs'
+    }
   },
   
-  // NUEVA RUTA: Callback de Auth0
+  // Callback de Auth0
   {
     path: '/callback',
     component: () => import('@/views/CallbackPage.vue'),
-    name: 'callback'
+    name: 'callback',
+    meta: {
+      title: 'Autenticando... - DinosDevs'
+    }
   },
-  
+
+  // RUTA ERROR 401 - No Autorizado
+  {
+    path: '/error-401',
+    component: Error401,
+    name: 'error-401',
+    meta: {
+      title: 'Error 401 - No Autorizado'
+    }
+  },
+
+  // Juegos (requiere autenticación y email verificado)
   {
     path: '/juegos',
     component: DinoJuegos,
@@ -120,6 +146,7 @@ const routes = [
     }
   },
   
+  // Información
   { 
     path: '/informacion', 
     component: DinoInformacion,
@@ -129,6 +156,7 @@ const routes = [
     }
   },
   
+  // Memory Game (requiere autenticación y email verificado)
   {
     path: '/memory-game',
     component: MemoryGame,
@@ -141,6 +169,7 @@ const routes = [
     }
   },
   
+  // Register Prompt (solo requiere autenticación)
   { 
     path: '/register-prompt', 
     component: RegisterPrompt,
@@ -152,10 +181,11 @@ const routes = [
     }
   },
 
-  // Ruta catch-all para 404
+  // Ruta catch-all para 404 (redirige al home)
   {
     path: '/:pathMatch(.*)*',
-    redirect: '/'
+    redirect: '/',
+    name: 'not-found'
   }
 ];
 
@@ -169,9 +199,12 @@ router.afterEach((to) => {
   document.title = to.meta.title || 'DinosDevs - Explora el Mundo Jurásico';
 });
 
-// Guard global para debugging (opcional, remover en producción)
+// Guard global para manejo de rutas
 router.beforeEach((to, from, next) => {
-  console.log(`Navegando de ${from.path} a ${to.path}`);
+  // Debug logging solo en desarrollo
+  if (import.meta.env.DEV) {
+    console.log(`Navegando de ${from.path} a ${to.path}`);
+  }
   next();
 });
 

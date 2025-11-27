@@ -1,4 +1,4 @@
-<!-- frontend/src/views/CallbackPage.vue - Versión simplificada -->
+<!-- frontend/src/views/CallbackPage.vue - VERSIÓN CORREGIDA -->
 <template>
   <div class="callback-container">
     <div class="callback-content">
@@ -19,18 +19,16 @@
 <script setup>
 import { onMounted, ref } from 'vue';
 import { useAuth0 } from '@auth0/auth0-vue';
-import { useRouter, useRoute } from 'vue-router';
+import { useRouter } from 'vue-router';
 
 const router = useRouter();
-const route = useRoute();
-const { isAuthenticated, user, handleRedirectCallback } = useAuth0();
+const { isAuthenticated, isLoading } = useAuth0();
 
 const loadingMessage = ref('Procesando autenticación...');
 const subMessage = ref('Un momento por favor');
 const showEmergencyButton = ref(false);
 
 function emergencyRedirect() {
-  // Limpiar todo y volver al inicio
   localStorage.clear();
   sessionStorage.clear();
   window.location.href = '/';
@@ -39,47 +37,41 @@ function emergencyRedirect() {
 onMounted(async () => {
   try {
     console.log('🔍 Iniciando callback...');
-    console.log('Query params:', route.query);
-
-    // Verificar si hay error en la URL
-    if (route.query.error) {
-      throw new Error(`Auth0 Error: ${route.query.error}`);
-    }
-
-    // Verificar parámetros básicos
-    if (!route.query.code) {
-      throw new Error('Código de autorización faltante');
-    }
 
     loadingMessage.value = 'Verificando con Auth0...';
-    
-    // Intentar callback simple SIN parámetros adicionales
-    await handleRedirectCallback();
-    
-    console.log('✅ Callback exitoso');
-    
-    // Esperar a que se actualice el estado
-    await new Promise(resolve => setTimeout(resolve, 2000));
-    
+
+    // Esperar a que Auth0 termine de procesar
+    // Auth0 maneja el callback automáticamente
+    let attempts = 0;
+    const maxAttempts = 100; // 20 segundos máximo (más tolerante para conexiones lentas)
+    const delayMs = 200;
+
+    while (isLoading.value && attempts < maxAttempts) {
+      await new Promise(resolve => setTimeout(resolve, delayMs));
+      attempts++;
+    }
+
+    console.log(`✅ Verificación completada (${attempts * delayMs}ms)`);
+
     if (isAuthenticated.value) {
       loadingMessage.value = '¡Autenticación exitosa!';
-      
-      // Redirigir directamente a juegos (sin verificar email por ahora)
-      subMessage.value = 'Redirigiendo a juegos...';
+      subMessage.value = 'Redirigiendo...';
+
+      // Redirigir a la página principal
       setTimeout(() => {
-        router.replace('/juegos');
-      }, 1500);
+        router.replace('/');
+      }, 1000);
     } else {
       throw new Error('No se pudo autenticar');
     }
-    
+
   } catch (error) {
     console.error('❌ Error en callback:', error);
-    
+
     loadingMessage.value = 'Error en la autenticación';
     subMessage.value = 'No se pudo completar el proceso de login';
     showEmergencyButton.value = true;
-    
+
     // Auto-redirect después de 5 segundos
     setTimeout(() => {
       emergencyRedirect();
@@ -90,8 +82,7 @@ onMounted(async () => {
 
 <style scoped>
 .callback-container {
-  background: url('@/assets/fondoinicio.jpg') no-repeat center center;
-  background-size: cover;
+  background: linear-gradient(135deg, #1e3a2e 0%, #2d5a3f 100%);
   min-height: 100vh;
   display: flex;
   align-items: center;

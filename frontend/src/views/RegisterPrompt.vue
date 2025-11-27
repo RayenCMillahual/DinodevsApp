@@ -26,7 +26,7 @@
           <p class="verification-text">
             Por favor, revisa tu bandeja de entrada y haz clic en el enlace de verificación para acceder a los juegos.
           </p>
-          
+
           <div class="verification-steps">
             <div class="step">
               <i class="fas fa-envelope"></i>
@@ -42,67 +42,31 @@
             </div>
           </div>
 
-          <!-- Mensaje de éxito/error MEJORADO -->
+          <!-- Mensaje de éxito/error -->
           <div v-if="message" class="message" :class="messageType">
             <i :class="messageType === 'success' ? 'fas fa-check-circle' : 'fas fa-exclamation-circle'"></i>
             {{ message }}
-            <!-- Mostrar detalles técnicos si es éxito -->
             <div v-if="messageType === 'success' && emailSentDetails" class="email-details">
               <small>
                 <strong>✅ Email enviado exitosamente</strong><br>
                 📧 Destinatario: {{ userEmail }}<br>
-                🕒 Enviado: {{ new Date().toLocaleTimeString() }}<br>
-                <span v-if="emailSentDetails.ticket_url">
-                  🎫 Ticket ID: {{ emailSentDetails.ticket_url.split('/').pop() }}
-                </span>
+                🕒 Enviado: {{ new Date().toLocaleTimeString() }}
               </small>
             </div>
           </div>
 
-          <!-- DEBUG INFO (solo en desarrollo) -->
-          <div v-if="showDebugInfo" class="debug-info">
-            <h4>🔧 Debug Info:</h4>
-            <div class="debug-item">
-              <strong>API URL:</strong> {{ apiUrl }}
-            </div>
-            <div class="debug-item">
-              <strong>User ID:</strong> {{ user?.sub }}
-            </div>
-            <div class="debug-item">
-              <strong>Email:</strong> {{ userEmail }}
-            </div>
-            <div class="debug-item">
-              <strong>Email Verified:</strong> {{ isEmailVerified }}
-            </div>
-            <div class="debug-item">
-              <strong>Last Request:</strong> {{ lastRequestDetails }}
-            </div>
-          </div>
-
-          <div class="button-container">
-            <button @click="handleResendEmail" class="btn-estilos btn-resend" :disabled="isResending">
-              <i class="fas fa-paper-plane" :class="{ 'fa-spin': isResending }"></i>
+          <div class="button-container" role="group" aria-label="Acciones de verificación">
+            <button @click="handleResendEmail" class="btn-estilos btn-resend" :disabled="isResending" aria-label="Reenviar email de verificación">
+              <i class="fas fa-paper-plane" :class="{ 'fa-spin': isResending }" aria-hidden="true"></i>
               {{ isResending ? 'Enviando...' : 'Reenviar email' }}
             </button>
-            <button @click="handleCheckVerification" class="btn-estilos btn-check" :disabled="isChecking">
-              <i class="fas fa-sync-alt" :class="{ 'fa-spin': isChecking }"></i>
+            <button @click="handleCheckVerification" class="btn-estilos btn-check" :disabled="isChecking" aria-label="Verificar estado del email">
+              <i class="fas fa-sync-alt" :class="{ 'fa-spin': isChecking }" aria-hidden="true"></i>
               {{ isChecking ? 'Verificando...' : 'Ya verifiqué mi email' }}
             </button>
-            
-            <!-- Botón de debug -->
-            <button @click="toggleDebugInfo" class="btn-estilos btn-debug" style="background: #6b7280;">
-              <i class="fas fa-bug"></i>
-              {{ showDebugInfo ? 'Ocultar Debug' : 'Mostrar Debug' }}
-            </button>
-            
-            <!-- Botón para probar conexión -->
-            <button @click="testBackendConnection" class="btn-estilos btn-test" style="background: #8b5cf6;">
-              <i class="fas fa-wifi"></i>
-              Probar Conexión
-            </button>
-            
-            <button @click="handleLogout" class="btn-estilos btn-logout">
-              <i class="fas fa-sign-out-alt"></i>
+
+            <button @click="handleLogout" class="btn-estilos btn-logout" aria-label="Cerrar sesión">
+              <i class="fas fa-sign-out-alt" aria-hidden="true"></i>
               Cerrar sesión
             </button>
           </div>
@@ -114,7 +78,7 @@
         </div>
       </template>
 
-      <!-- Mensaje de carga mientras se verifica el estado -->
+      <!-- Cargando -->
       <template v-else-if="isLoading">
         <div class="loading-state">
           <div class="loading-spinner"></div>
@@ -127,15 +91,14 @@
 </template>
 
 <script setup>
-import { useAuth0 } from '@auth0/auth0-vue';
-import { computed, ref, onMounted } from 'vue';
-import { useRouter } from 'vue-router';
-import { useEmailVerification } from '@/composables/useEmailVerification';
+import { useAuth0 } from '@auth0/auth0-vue'
+import { ref, onMounted } from 'vue'
+import { useRouter } from 'vue-router'
+import { useEmailVerification } from '@/composables/useEmailVerification'
 
-const { loginWithRedirect, logout, user, isAuthenticated } = useAuth0();
-const router = useRouter();
+const { loginWithRedirect, logout, user, isAuthenticated } = useAuth0()
+const router = useRouter()
 
-// Usar el composable de verificación de email
 const {
   isEmailVerified,
   userEmail,
@@ -143,161 +106,92 @@ const {
   isResending,
   resendVerificationEmail,
   checkEmailVerificationStatus
-} = useEmailVerification();
+} = useEmailVerification()
 
-// Estados reactivos locales
-const isLoading = ref(true);
-const message = ref('');
-const messageType = ref('');
-const emailSentDetails = ref(null);
-const showDebugInfo = ref(false);
-const lastRequestDetails = ref('');
+const isLoading = ref(true)
+const message = ref('')
+const messageType = ref('')
+const emailSentDetails = ref(null)
 
-// URL de la API
-const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost:4000';
-
-// FUNCIONES CORREGIDAS PARA LOGIN/SIGNUP
 function handleLogin() {
-  loginWithRedirect({ 
-    authorizationParams: { 
+  loginWithRedirect({
+    authorizationParams: {
       redirect_uri: `${window.location.origin}/callback`
-    } 
-  });
+    }
+  })
 }
 
 function handleSignup() {
-  loginWithRedirect({ 
-    authorizationParams: { 
+  loginWithRedirect({
+    authorizationParams: {
       screen_hint: 'signup',
       redirect_uri: `${window.location.origin}/callback`
-    } 
-  });
-}
-
-// Toggle debug info
-function toggleDebugInfo() {
-  showDebugInfo.value = !showDebugInfo.value;
-}
-
-// Probar conexión con el backend
-async function testBackendConnection() {
-  try {
-    showMessage('Probando conexión...', 'info');
-    
-    const response = await fetch(`${apiUrl}/api/auth/test-connection`);
-    const data = await response.json();
-    
-    if (data.success) {
-      showMessage('✅ Conexión exitosa con el backend', 'success');
-      lastRequestDetails.value = `Test OK - ${new Date().toLocaleTimeString()}`;
-    } else {
-      showMessage(`❌ Error en la conexión: ${data.message}`, 'error');
-      lastRequestDetails.value = `Test FAIL - ${data.message}`;
     }
-  } catch (error) {
-    showMessage(`❌ No se pudo conectar al backend: ${error.message}`, 'error');
-    lastRequestDetails.value = `Connection ERROR - ${error.message}`;
-  }
+  })
 }
 
-// Verificar el estado del usuario al montar el componente
 onMounted(async () => {
-  // Esperar un momento para que Auth0 cargue completamente
   setTimeout(() => {
-    isLoading.value = false;
-    
-    // Si el usuario está autenticado y su email está verificado, redirigir a juegos
+    isLoading.value = false
     if (isAuthenticated.value && isEmailVerified.value) {
-      router.push('/juegos');
+      router.push('/juegos')
     }
-  }, 1000);
-});
+  }, 1000)
+})
 
-// Función para reenviar email de verificación MEJORADA
 async function handleResendEmail() {
   try {
-    clearMessage();
-    lastRequestDetails.value = `Resend attempt - ${new Date().toLocaleTimeString()}`;
-    
-    const result = await resendVerificationEmail();
-    
+    clearMessage()
+    const result = await resendVerificationEmail()
     if (result.success) {
-      emailSentDetails.value = result;
-      showMessage(
-        `✅ ${result.message}`, 
-        'success'
-      );
-      lastRequestDetails.value = `Resend SUCCESS - ${new Date().toLocaleTimeString()}`;
+      emailSentDetails.value = result
+      showMessage(`✅ ${result.message}`, 'success')
     }
   } catch (error) {
-    console.error('Error reenviando email:', error);
-    lastRequestDetails.value = `Resend ERROR - ${error.message}`;
-    showMessage(
-      `❌ ${error.message || 'Hubo un error al reenviar el email. Inténtalo más tarde.'}`, 
-      'error'
-    );
+    console.error('Error reenviando email:', error)
+    showMessage(`❌ ${error.message || 'Hubo un error al reenviar el email. Inténtalo más tarde.'}`, 'error')
   }
 }
 
-// Función para verificar si el email ya fue verificado
 async function handleCheckVerification() {
   try {
-    clearMessage();
-    lastRequestDetails.value = `Check attempt - ${new Date().toLocaleTimeString()}`;
-    
-    const isVerified = await checkEmailVerificationStatus();
-    
+    clearMessage()
+    const isVerified = await checkEmailVerificationStatus()
     if (isVerified) {
-      showMessage('🎉 ¡Email verificado correctamente! Redirigiendo...', 'success');
-      lastRequestDetails.value = `Check SUCCESS - Verified!`;
-      setTimeout(() => {
-        router.push('/juegos');
-      }, 2000);
+      showMessage('🎉 ¡Email verificado correctamente! Redirigiendo...', 'success')
+      setTimeout(() => router.push('/juegos'), 2000)
     } else {
-      showMessage('⏳ El email aún no está verificado. Revisa tu bandeja de entrada.', 'info');
-      lastRequestDetails.value = `Check - Still not verified`;
+      showMessage('⏳ El email aún no está verificado. Revisa tu bandeja de entrada.', 'info')
     }
   } catch (error) {
-    console.error('Error verificando email:', error);
-    lastRequestDetails.value = `Check ERROR - ${error.message}`;
-    showMessage('❌ Hubo un error al verificar tu email. Inténtalo más tarde.', 'error');
+    console.error('Error verificando email:', error)
+    showMessage('❌ Hubo un error al verificar tu email. Inténtalo más tarde.', 'error')
   }
 }
 
-// Función para cerrar sesión CORREGIDA
 async function handleLogout() {
   try {
-    await logout({ 
-      logoutParams: {
-        returnTo: window.location.origin
-      }
-    });
+    await logout({ logoutParams: { returnTo: window.location.origin } })
   } catch (error) {
-    console.error('Error durante logout:', error);
-    window.location.href = window.location.origin;
+    console.error('Error durante logout:', error)
+    window.location.href = window.location.origin
   }
 }
 
-// Funciones para manejar mensajes
 function showMessage(text, type) {
-  message.value = text;
-  messageType.value = type;
-  
-  // Limpiar el mensaje después de 8 segundos si es de éxito
+  message.value = text
+  messageType.value = type
   if (type === 'success' || type === 'info') {
-    setTimeout(() => {
-      clearMessage();
-    }, 8000);
+    setTimeout(() => clearMessage(), 8000)
   }
 }
 
 function clearMessage() {
-  message.value = '';
-  messageType.value = '';
-  emailSentDetails.value = null;
+  message.value = ''
+  messageType.value = ''
+  emailSentDetails.value = null
 }
 </script>
-
 <style scoped>
 .container {
   background: url('https://media.giphy.com/media/mTrUbEjM1Agta/giphy.gif') no-repeat center center;

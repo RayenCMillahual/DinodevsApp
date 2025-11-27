@@ -112,92 +112,85 @@ function goToEmailVerification() {
   router.push('/register-prompt')
 }
 
-// FUNCIONES CORREGIDAS
 function handleLogin() {
-  loginWithRedirect({ 
-    authorizationParams: { 
-      redirect_uri: `${window.location.origin}/callback` // CORRECCIÓN
-    } 
+  loginWithRedirect({
+    authorizationParams: {
+      redirect_uri: `${window.location.origin}/callback`,
+      audience: import.meta.env.VITE_AUTH0_AUDIENCE,
+      scope: 'openid profile email'
+    }
   })
 }
 
 function handleSignup() {
-  loginWithRedirect({ 
-    authorizationParams: { 
+  loginWithRedirect({
+    authorizationParams: {
       screen_hint: 'signup',
-      redirect_uri: `${window.location.origin}/callback` // CORRECCIÓN
-    } 
+      redirect_uri: `${window.location.origin}/callback`,
+      audience: import.meta.env.VITE_AUTH0_AUDIENCE,
+      scope: 'openid profile email'
+    }
   })
 }
-
-// Función handleLogout corregida
 async function handleLogout() {
-  try {
-    // Mostrar indicador de carga (opcional)
-    const loadingElement = document.createElement('div');
-    loadingElement.innerHTML = `
+  const loadingElement = document.createElement('div');
+  loadingElement.innerHTML = `
+    <div style="
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background-color: rgba(0, 0, 0, 0.7);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      z-index: 10000;
+      font-family: 'Raleway', sans-serif;
+    ">
       <div style="
-        position: fixed;
-        top: 0;
-        left: 0;
-        width: 100%;
-        height: 100%;
-        background-color: rgba(0, 0, 0, 0.7);
-        display: flex;
-        justify-content: center;
-        align-items: center;
-        z-index: 10000;
-        font-family: 'Raleway', sans-serif;
+        background: white;
+        padding: 30px;
+        border-radius: 12px;
+        text-align: center;
+        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
       ">
         <div style="
-          background: white;
-          padding: 30px;
-          border-radius: 12px;
-          text-align: center;
-          box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
-        ">
-          <div style="
-            width: 40px;
-            height: 40px;
-            border: 4px solid #f3f3f3;
-            border-top: 4px solid #155335;
-            border-radius: 50%;
-            animation: spin 1s linear infinite;
-            margin: 0 auto 15px;
-          "></div>
-          <p style="color: #333; font-size: 16px; margin: 0;">Cerrando sesión...</p>
-        </div>
+          width: 40px;
+          height: 40px;
+          border: 4px solid #f3f3f3;
+          border-top: 4px solid #155335;
+          border-radius: 50%;
+          animation: spin 1s linear infinite;
+          margin: 0 auto 15px;
+        "></div>
+        <p style="color: #333; font-size: 16px; margin: 0;">Cerrando sesión...</p>
       </div>
-      <style>
-        @keyframes spin {
-          0% { transform: rotate(0deg); }
-          100% { transform: rotate(360deg); }
-        }
-      </style>
-    `;
-    document.body.appendChild(loadingElement);
+    </div>
+    <style>
+      @keyframes spin {
+        0% { transform: rotate(0deg); }
+        100% { transform: rotate(360deg); }
+      }
+    </style>
+  `;
+  document.body.appendChild(loadingElement);
 
-    // Esperar un momento para mostrar el loading
+  try {
     await new Promise(resolve => setTimeout(resolve, 500));
-
-    // Realizar logout con URL corregida
-    await logout({ 
+    await logout({
       logoutParams: {
-        returnTo: window.location.origin // CORRECCIÓN
+        returnTo: window.location.origin
       }
     });
-
   } catch (error) {
     console.error('Error durante el logout:', error);
-    
-    // Remover loading si existe
-    const loading = document.querySelector('div[style*="position: fixed"]');
-    if (loading && loading.parentNode) {
-      loading.parentNode.removeChild(loading);
+    window.location.href = window.location.origin;
+  } finally {
+    // Asegurar que siempre se limpie el elemento
+    if (loadingElement.parentNode) {
+      loadingElement.parentNode.removeChild(loadingElement);
     }
-    
-    // Fallback: redirigir manualmente
-    window.location.href = window.location.origin; // CORRECCIÓN
   }
 }
 
