@@ -61,24 +61,46 @@
       </div>
       
       <!-- Componente MemoryGame original -->
-      <MemoryGame 
+      <MemoryGame
         ref="memoryGameRef"
         @game-started="iniciarTimer"
         @card-flipped="incrementarIntentos"
         @game-finished="onGameFinished"
+        @game-timeout="onGameTimeout"
       />
       
       <!-- Pantalla de victoria mejorada -->
       <div v-if="juegoTerminado" class="game-over-overlay">
         <div class="game-over-content">
-          <h3>¡Felicitaciones!</h3>
-          <p>Has completado el juego en {{ tiempoFormateado }}</p>
-          <p>Con {{ intentos }} intentos</p>
+          <h3 v-if="puntuacionFinal > 0">¡Felicitaciones!</h3>
+          <h3 v-else>¡Juego Terminado!</h3>
+
+          <!-- Score Display -->
+          <div v-if="puntuacionFinal !== null" class="score-section">
+            <div class="score-badge">
+              <div class="score-number">{{ puntuacionFinal }}</div>
+              <div class="score-label">Puntos</div>
+            </div>
+            <p class="score-message">{{ mensajeScore }}</p>
+          </div>
+
+          <!-- Game Stats -->
+          <div class="game-stats-summary">
+            <p v-if="puntuacionFinal > 0">Has completado el juego en {{ tiempoFormateado }}</p>
+            <p>Con {{ intentos }} intentos</p>
+          </div>
+
+          <!-- Loading indicator while saving -->
+          <div v-if="guardandoPuntaje" class="saving-indicator">
+            <i class="fas fa-spinner-third"></i>
+            <span>Guardando puntuación...</span>
+          </div>
+
           <div class="victory-buttons">
-            <button @click="reiniciarJuego" class="btn-reiniciar">
+            <button @click="reiniciarJuego" class="btn-reiniciar" :disabled="guardandoPuntaje">
               <i class="fas fa-redo"></i> Jugar de Nuevo
             </button>
-            <button @click="volverAJuegos" class="btn-volver">
+            <button @click="volverAJuegos" class="btn-volver" :disabled="guardandoPuntaje">
               <i class="fas fa-home"></i> Volver a Juegos
             </button>
           </div>
@@ -93,6 +115,7 @@ import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useAuth0 } from '@auth0/auth0-vue'
 import { useRouter } from 'vue-router'
 import MemoryGame from '@/components/MemoryGame.vue'
+import { saveMemoryGameScore, calculateScore, getScoreMessage } from '@/services/scoresService'
 
 const { logout } = useAuth0()
 const router = useRouter()
@@ -103,6 +126,9 @@ const memoryGameRef = ref(null)
 // Estado de la aplicación
 const vistaActual = ref('juegos')
 const juegoTerminado = ref(false)
+const puntuacionFinal = ref(null)
+const mensajeScore = ref('')
+const guardandoPuntaje = ref(false)
 
 // Estado de estadísticas
 const intentos = ref(0)
@@ -297,15 +323,48 @@ function incrementarIntentos() {
   iniciarTimer() // Inicia el timer en el primer movimiento
 }
 
-function onGameFinished() {
+async function onGameFinished(data) {
+  const { timeRemaining, attempts } = data
+
+  // Calcular puntuación
+  const score = calculateScore(timeRemaining, attempts)
+  puntuacionFinal.value = score
+  mensajeScore.value = getScoreMessage(score)
+
+  // Intentar guardar la puntuación
+  guardandoPuntaje.value = true
+  try {
+    await saveMemoryGameScore({
+      score: score,
+      timeRemaining: timeRemaining,
+      attempts: attempts,
+      completed: true
+    })
+  } catch (error) {
+    console.error('Error saving score:', error)
+    // El juego aún se marca como terminado incluso si falla el guardado
+  } finally {
+    guardandoPuntaje.value = false
+  }
+
+  juegoTerminado.value = true
+  detenerTimer()
+}
+
+function onGameTimeout() {
+  // No se otorgan puntos por timeout
+  puntuacionFinal.value = 0
+  mensajeScore.value = '❌ Se acabó el tiempo. ¡Intenta de nuevo!'
   juegoTerminado.value = true
   detenerTimer()
 }
 
 function reiniciarJuego() {
   juegoTerminado.value = false
+  puntuacionFinal.value = null
+  mensajeScore.value = ''
   resetearEstadisticas()
-  
+
   // Reiniciar el componente MemoryGame
   if (memoryGameRef.value && memoryGameRef.value.reiniciarJuego) {
     memoryGameRef.value.reiniciarJuego()
@@ -553,6 +612,83 @@ button:hover {
   color: #f0ead2;
 }
 
+/* Score Section Styles */
+.score-section {
+  margin: 25px 0;
+  padding: 20px;
+  background: rgba(74, 222, 128, 0.1);
+  border-radius: 15px;
+  border: 2px solid #4ade80;
+}
+
+.score-badge {
+  background: linear-gradient(135deg, #4ade80, #22c55e);
+  border-radius: 15px;
+  padding: 20px;
+  margin-bottom: 15px;
+  box-shadow: 0 8px 20px rgba(74, 222, 128, 0.3);
+}
+
+.score-number {
+  font-size: 3.5rem;
+  font-weight: 800;
+  color: #fff;
+  text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.3);
+  margin-bottom: 5px;
+}
+
+.score-label {
+  font-size: 1rem;
+  color: rgba(255, 255, 255, 0.9);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+}
+
+.score-message {
+  font-size: 1.3rem;
+  color: #fbbf24;
+  font-weight: 600;
+  margin: 0;
+  text-align: center;
+}
+
+.game-stats-summary {
+  margin: 20px 0;
+  padding: 15px;
+  background: rgba(0, 0, 0, 0.2);
+  border-radius: 10px;
+}
+
+.game-stats-summary p {
+  margin: 8px 0;
+  font-size: 1.1rem;
+  color: #c8e6c9;
+}
+
+.saving-indicator {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin: 15px 0;
+  font-size: 1rem;
+  color: #4ade80;
+}
+
+.saving-indicator i {
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
 .victory-buttons {
   display: flex;
   gap: 15px;
@@ -592,6 +728,16 @@ button:hover {
 
 .btn-volver:hover {
   background-color: #4a7a5b;
+}
+
+.btn-reiniciar:disabled, .btn-volver:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.btn-reiniciar:disabled:hover, .btn-volver:disabled:hover {
+  transform: none;
+  background-color: inherit;
 }
 
 /* Estilos para ocultar elementos del componente original */

@@ -56,4 +56,68 @@ app.get('/auth/check-verification', requireAuth, async (req: Request, res: Respo
   }
 })
 
+// Guardar puntaje del juego de memoria
+app.post('/games/memory/score', requireAuth, async (req: Request, res: Response) => {
+  try {
+    const { score, timeRemaining, attempts, completed } = req.body as {
+      score?: number
+      timeRemaining?: number
+      attempts?: number
+      completed?: boolean
+    }
+    const sub = req.user?.sub as string | undefined
+
+    if (!sub) return res.status(400).json({ message: 'No user id in token' })
+    if (score === undefined || !Number.isInteger(score)) {
+      return res.status(400).json({ message: 'Invalid score' })
+    }
+
+    // Guardar en base de datos (aquí iría la lógica de Firestore/DB)
+    // Por ahora retornamos el score guardado
+    const gameScore = {
+      userId: sub,
+      game: 'memory',
+      score,
+      timeRemaining: timeRemaining || 0,
+      attempts: attempts || 0,
+      completed: completed || false,
+      timestamp: new Date().toISOString(),
+    }
+
+    res.json({
+      success: true,
+      message: 'Score saved successfully',
+      data: gameScore,
+    })
+  } catch (e: any) {
+    res.status(500).json({ message: e?.message || 'Error saving score' })
+  }
+})
+
+// Obtener puntajes del usuario
+app.get('/games/memory/scores', requireAuth, async (req: Request, res: Response) => {
+  try {
+    const sub = req.user?.sub as string | undefined
+    if (!sub) return res.status(400).json({ message: 'No user id in token' })
+
+    // Aquí iría la lógica de obtener scores de la BD
+    // Por ahora retornamos ejemplo
+    res.json({
+      success: true,
+      userId: sub,
+      scores: [
+        {
+          score: 500,
+          timeRemaining: 45,
+          attempts: 3,
+          completed: true,
+          timestamp: new Date().toISOString(),
+        },
+      ],
+    })
+  } catch (e: any) {
+    res.status(500).json({ message: e?.message || 'Error fetching scores' })
+  }
+})
+
 export const api = functions.https.onRequest(app)
