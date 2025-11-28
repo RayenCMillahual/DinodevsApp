@@ -36,13 +36,30 @@ async function makeAuthenticatedRequest(endpoint, options = {}) {
   return data
 }
 
-export async function saveMemoryGameScore(scoreData) {
+export async function saveMemoryGameScore(scoreData, token = null) {
   try {
     console.log('📤 Sending memory score to API:', scoreData)
-    const data = await makeAuthenticatedRequest('/games/memory/score', {
+
+    const headers = {
+      'Content-Type': 'application/json'
+    }
+
+    if (token) {
+      headers['Authorization'] = `Bearer ${token}`
+    }
+
+    const response = await fetch(`${API_BASE}/games/memory/score`, {
       method: 'POST',
-      body: scoreData
+      headers,
+      body: JSON.stringify(scoreData)
     })
+
+    const data = await response.json()
+
+    if (!response.ok) {
+      throw new Error(data?.message || 'Error saving score')
+    }
+
     console.log('✅ Memory score saved successfully!', data)
     return {
       success: true,

@@ -269,7 +269,7 @@ import { savePuzzleScore, calculateScore as calcPuzzleScore, getScoreMessage as 
 import { saveRaceScore, calculateScore as calcRaceScore, getScoreMessage as getRaceMessage } from '@/services/raceService'
 import { useUserStats } from '@/composables/useUserStats'
 
-const { logout } = useAuth0()
+const { logout, getAccessTokenSilently } = useAuth0()
 const router = useRouter()
 const { recordGameScore, loadUserStats, totalPoints } = useUserStats()
 
@@ -535,12 +535,19 @@ async function onGameFinished(data) {
   // Intentar guardar la puntuación
   guardandoPuntaje.value = true
   try {
+    // Obtener token de Auth0
+    const token = await getAccessTokenSilently({
+      authorizationParams: { audience: import.meta.env.VITE_AUTH0_AUDIENCE }
+    })
+
+    console.log('✅ Token obtained from Auth0:', token.substring(0, 20) + '...')
+
     await saveMemoryGameScore({
       score: score,
       timeRemaining: timeRemaining,
       attempts: attempts,
       completed: true
-    })
+    }, token)
 
     // Record game score for user stats
     const result = await recordGameScore({
