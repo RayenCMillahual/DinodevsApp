@@ -1,63 +1,65 @@
-import { useAuth0 } from '@auth0/auth0-vue'
-
 const API_BASE = import.meta.env.VITE_API_BASE
 
+/**
+ * Helper para hacer requests autenticados
+ */
+async function makeAuthenticatedRequest(endpoint, options = {}) {
+  const { method = 'GET', body = null } = options
+
+  // Obtener el token desde sessionStorage o localStorage (guardado por Auth0)
+  let token = sessionStorage.getItem('auth0.access_token')
+  if (!token) {
+    token = localStorage.getItem('auth0.access_token')
+  }
+
+  if (!token) {
+    throw new Error('No authentication token found. Please login.')
+  }
+
+  const headers = {
+    'Content-Type': 'application/json',
+    'Authorization': `Bearer ${token}`
+  }
+
+  const response = await fetch(`${API_BASE}${endpoint}`, {
+    method,
+    headers,
+    ...(body && { body: JSON.stringify(body) })
+  })
+
+  const data = await response.json()
+
+  if (!response.ok) {
+    throw new Error(data?.message || `HTTP ${response.status}`)
+  }
+
+  return data
+}
+
 export async function saveMemoryGameScore(scoreData) {
-  const { getAccessTokenSilently } = useAuth0()
-
   try {
-    const token = await getAccessTokenSilently({
-      authorizationParams: { audience: import.meta.env.VITE_AUTH0_AUDIENCE }
-    })
-
-    const response = await fetch(`${API_BASE}/games/memory/score`, {
+    console.log('📤 Sending memory score to API:', scoreData)
+    const data = await makeAuthenticatedRequest('/games/memory/score', {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${token}`
-      },
-      body: JSON.stringify(scoreData)
+      body: scoreData
     })
-
-    const data = await response.json()
-
-    if (!response.ok) {
-      throw new Error(data?.message || 'Error saving score')
-    }
-
+    console.log('✅ Memory score saved successfully!', data)
     return {
       success: true,
       data: data.data,
       message: data.message
     }
   } catch (error) {
-    console.error('Error saving score:', error)
+    console.error('❌ Error saving memory score:', error)
     throw error
   }
 }
 
 export async function getMemoryGameScores() {
-  const { getAccessTokenSilently } = useAuth0()
-
   try {
-    const token = await getAccessTokenSilently({
-      authorizationParams: { audience: import.meta.env.VITE_AUTH0_AUDIENCE }
+    const data = await makeAuthenticatedRequest('/games/memory/scores', {
+      method: 'GET'
     })
-
-    const response = await fetch(`${API_BASE}/games/memory/scores`, {
-      method: 'GET',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${token}`
-      }
-    })
-
-    const data = await response.json()
-
-    if (!response.ok) {
-      throw new Error(data?.message || 'Error fetching scores')
-    }
-
     return {
       success: true,
       scores: data.scores || [],

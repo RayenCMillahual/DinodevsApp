@@ -17,6 +17,7 @@ export async function saveGameScore(
   scoreData: Record<string, any>
 ): Promise<string> {
   try {
+    console.log(`🎮 saveGameScore called: userId=${userId}, game=${game}`)
     const docRef = await db
       .collection('users')
       .doc(userId)
@@ -29,12 +30,14 @@ export async function saveGameScore(
         game,
       })
 
+    console.log(`✅ Saved ${game} score: docId=${docRef.id}`)
+
     // También actualizar el documento del usuario con su puntuación más reciente
     await updateUserGameStats(userId, game, scoreData)
 
     return docRef.id
   } catch (error) {
-    console.error(`Error saving ${game} score for user ${userId}:`, error)
+    console.error(`❌ Error saving ${game} score for user ${userId}:`, error)
     throw error
   }
 }

@@ -101,6 +101,8 @@ app.post('/games/memory/score', requireAuth, async (req: Request, res: Response)
     }
     const sub = req.user?.sub as string | undefined
 
+    console.log('📝 Memory Score received:', { sub, score, timeRemaining, attempts })
+
     if (!sub) return res.status(400).json({ message: 'No user id in token' })
     if (score === undefined || !Number.isInteger(score)) {
       return res.status(400).json({ message: 'Invalid score' })
@@ -114,7 +116,9 @@ app.post('/games/memory/score', requireAuth, async (req: Request, res: Response)
       completed: completed || false,
     }
 
+    console.log('💾 Saving to Firestore with userId:', sub)
     const docId = await saveGameScore(sub, 'memory', scoreData)
+    console.log('✅ Score saved with docId:', docId)
 
     res.json({
       success: true,
@@ -127,6 +131,7 @@ app.post('/games/memory/score', requireAuth, async (req: Request, res: Response)
       },
     })
   } catch (e: any) {
+    console.error('❌ Error saving memory score:', e)
     res.status(500).json({ message: e?.message || 'Error saving score' })
   }
 })
