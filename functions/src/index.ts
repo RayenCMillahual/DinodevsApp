@@ -1,6 +1,5 @@
-import * as dotenv from 'dotenv'
-dotenv.config({ path: '.env.local' })
 import * as functions from 'firebase-functions'
+import * as admin from 'firebase-admin'
 import express, { Request, Response } from 'express'
 import cors from 'cors'
 import { requireAuth } from './auth'
@@ -13,6 +12,31 @@ import {
   getUserGeneralStats,
   deleteGameScore,
 } from './firestore'
+
+// Inicializar Firebase Admin
+if (!admin.apps.length) {
+  try {
+    // Intentar cargar desde archivo de credenciales
+    const path = require('path')
+    const credPath = path.join(__dirname, '../serviceAccountKey.json')
+    const fs = require('fs')
+    if (fs.existsSync(credPath)) {
+      admin.initializeApp({
+        credential: admin.credential.cert(credPath)
+      })
+    } else {
+      // Fallback a variables de entorno
+      admin.initializeApp({
+        projectId: process.env.FIREBASE_PROJECT_ID,
+        privateKey: process.env.FIREBASE_PRIVATE_KEY?.replace(/\\n/g, '\n'),
+        clientEmail: process.env.FIREBASE_CLIENT_EMAIL,
+      })
+    }
+  } catch (e) {
+    console.error('Error inicializando Firebase Admin:', e)
+    throw e
+  }
+}
 
 const app = express()
 app.use(cors({ origin: true }))

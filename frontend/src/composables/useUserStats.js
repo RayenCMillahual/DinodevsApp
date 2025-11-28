@@ -29,25 +29,97 @@ export function useUserStats() {
   })
 
   /**
-   * Cargar estadísticas del usuario desde localStorage y/o backend
+   * Cargar estadísticas del usuario desde Firestore/backend
    */
   async function loadUserStats() {
     try {
-      // First try localStorage
-      const localStats = localStorage.getItem(`userStats_${Date.now().toString().slice(0, 8)}`)
+      // Primero intentar cargar desde localStorage (hoy)
+      const dateKey = new Date().toISOString().split('T')[0]
+      const localStats = localStorage.getItem(`userGameStats_${dateKey}`)
       if (localStats) {
         const stats = JSON.parse(localStats)
         totalPoints.value = stats.totalPoints || 0
         userStats.value = stats.userStats || userStats.value
         recentGames.value = stats.recentGames || []
+        return
+      }
+
+      // Si no hay en localStorage, cargar del backend/Firestore
+      const token = await getAccessTokenSilently({
+        authorizationParams: { audience: import.meta.env.VITE_AUTH0_AUDIENCE }
+      })
+
+      const response = await fetch(`${API_BASE}/users/stats`, {
+        method: 'GET',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`
+        }
+      })
+
+      if (response.ok) {
+        const data = await response.json()
+        if (data.stats) {
+          const stats = data.stats
+          totalPoints.value = stats.totalPoints || 0
+
+          // Mapear estadísticas de Firestore al formato local
+          if (stats.gameStats) {
+            if (stats.gameStats.memory) {
+              userStats.value.memoryStats = {
+                games: stats.gameStats.memory.totalGames || 0,
+                bestScore: stats.gameStats.memory.bestScore || 0,
+                avgScore: stats.gameStats.memory.averageScore || 0,
+                totalPoints: stats.gameStats.memory.bestScore || 0
+              }
+            }
+            if (stats.gameStats.trivia) {
+              userStats.value.triviaStats = {
+                games: stats.gameStats.trivia.totalGames || 0,
+                bestScore: stats.gameStats.trivia.bestScore || 0,
+                avgScore: stats.gameStats.trivia.averageScore || 0,
+                accuracy: 0,
+                totalPoints: stats.gameStats.trivia.bestScore || 0
+              }
+            }
+            if (stats.gameStats.puzzle) {
+              userStats.value.puzzleStats = {
+                games: stats.gameStats.puzzle.totalGames || 0,
+                bestScore: stats.gameStats.puzzle.bestScore || 0,
+                avgScore: stats.gameStats.puzzle.averageScore || 0,
+                avgMovements: 0,
+                totalPoints: stats.gameStats.puzzle.bestScore || 0
+              }
+            }
+            if (stats.gameStats.race) {
+              userStats.value.raceStats = {
+                games: stats.gameStats.race.totalGames || 0,
+                bestScore: stats.gameStats.race.bestScore || 0,
+                avgScore: stats.gameStats.race.averageScore || 0,
+                wins: 0,
+                totalPoints: stats.gameStats.race.bestScore || 0
+              }
+            }
+          }
+
+          userStats.value.totalGamesPlayed = stats.totalGamesPlayed || 0
+          userStats.value.totalWins = stats.totalWins || 0
+
+          // Guardar en localStorage para sesión actual
+          saveStatsToLocalStorage()
+        }
       } else {
-        // Initialize with default values
+        // Si no hay datos en backend, inicializar con valores por defecto
         totalPoints.value = 0
         userStats.value.totalGamesPlayed = 0
         userStats.value.totalWins = 0
       }
     } catch (error) {
       console.error('Error loading user stats:', error)
+      // No fallar silenciosamente, inicializar con valores por defecto
+      totalPoints.value = 0
+      userStats.value.totalGamesPlayed = 0
+      userStats.value.totalWins = 0
     }
   }
 
