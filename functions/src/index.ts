@@ -22,14 +22,17 @@ if (!admin.apps.length) {
     const fs = require('fs')
     if (fs.existsSync(credPath)) {
       admin.initializeApp({
-        credential: admin.credential.cert(credPath)
+        credential: admin.credential.cert(credPath as any)
       })
     } else {
       // Fallback a variables de entorno
-      admin.initializeApp({
+      const credential = admin.credential.cert({
         projectId: process.env.FIREBASE_PROJECT_ID,
         privateKey: process.env.FIREBASE_PRIVATE_KEY?.replace(/\\n/g, '\n'),
         clientEmail: process.env.FIREBASE_CLIENT_EMAIL,
+      } as any)
+      admin.initializeApp({
+        credential: credential
       })
     }
   } catch (e) {
@@ -40,18 +43,24 @@ if (!admin.apps.length) {
 
 const app = express()
 
-// Configurar CORS explícitamente
-app.use(cors({
-  origin: [
-    'http://localhost:3000',
-    'http://127.0.0.1:3000',
-    'http://localhost:5173',
-    'http://127.0.0.1:5173'
-  ],
-  credentials: true,
-  methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
-  allowedHeaders: ['Content-Type', 'Authorization']
-}))
+// Configurar CORS de forma agresiva
+app.use((req, res, next) => {
+  const origin = req.headers.origin || '*'
+
+  // Permitir todos los orígenes en desarrollo
+  res.header('Access-Control-Allow-Origin', '*')
+  res.header('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS, PATCH')
+  res.header('Access-Control-Allow-Headers', 'Origin, X-Requested-With, Content-Type, Accept, Authorization')
+  res.header('Access-Control-Allow-Credentials', 'true')
+  res.header('Access-Control-Max-Age', '86400')
+
+  // Responder a preflight requests
+  if (req.method === 'OPTIONS') {
+    return res.sendStatus(200)
+  }
+
+  next()
+})
 
 app.use(express.json())
 

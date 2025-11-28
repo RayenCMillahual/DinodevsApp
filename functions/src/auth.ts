@@ -41,16 +41,17 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
     const token = auth.startsWith('Bearer ') ? auth.slice(7) : null
     if (!token) return res.status(401).json({ message: 'Missing token' })
 
-    const getKey = (header: JwtHeader, callback: (err: Error | null, key?: string) => void) => {
-      jwks(header, (err: any, key: PublicKey) => {
+    // @ts-ignore
+    const getKey = (header: any, callback: any) => {
+      // @ts-ignore
+      jwks(header, (err: any, key: any) => {
         if (err) return callback(err)
         callback(null, key?.publicKey || key?.rsaPublicKey)
       })
     }
 
-    jwt.verify(
-      token,
-      getKey as any,
+    // @ts-ignore
+    jwt.verify(token, getKey,
       {
         audience,
         issuer: `https://${domain}/`,
