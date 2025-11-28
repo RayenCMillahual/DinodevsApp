@@ -1,49 +1,38 @@
-# Logs
-logs
+# Environment variables - NEVER commit
+.env
+.env.local
+.env.production
+.env.*.local
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# System files
+.DS_Store
+desktop.ini
+Thumbs.db
 *.log
-npm-debug.log
-npm-debug.log*
-yarn-debug.log*
-yarn-error.log*
-pnpm-debug.log*
-lerna-debug.log*
+
+# Build output
+dist/
+*.tsbuildinfo
 
 # Dependencies
 node_modules/
 
-# System files
-.DS_Store
-Thumbs.db
-ehthumbs.db
-Desktop.ini
+# Source maps (compiled, not needed in repo)
+*.js.map
+*.css.map
 
-# Build output
-dist/
-dist-ssr/
+# Runtime
+*.pid
+*.seed
+*.pid.lock
 
-# Test output
+# Testing
 coverage/
-
-# Local env files
-*.local
-
-# Cypress
-/cypress/videos/
-/cypress/screenshots/
-
-# Editor directories and files
-.vscode/*
-!.vscode/extensions.json
-.idea/
-*.suo
-*.ntvs*
-*.njsproj
-*.sln
-*.sw?
-
-# Vim swap files
-*.swp
-*.swo
-
-# TypeScript cache
-*.tsbuildinfo
+.nyc_output/

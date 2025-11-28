@@ -5,6 +5,14 @@ import express, { Request, Response } from 'express'
 import cors from 'cors'
 import { requireAuth } from './auth'
 import { mgmtGetUser, mgmtSendVerificationEmail } from './management'
+import {
+  saveGameScore,
+  getUserGameScores,
+  getUserGameStats,
+  getGameLeaderboard,
+  getUserGeneralStats,
+  deleteGameScore,
+} from './firestore'
 
 const app = express()
 app.use(cors({ origin: true }))
@@ -21,7 +29,7 @@ app.get('/protected/data', requireAuth, (req: Request, res: Response) => {
   res.json({
     ok: true,
     message: 'Hola desde Functions!',
-    sub
+    sub,
   })
 })
 
@@ -37,7 +45,7 @@ app.post('/auth/resend-verification', requireAuth, async (req: Request, res: Res
     res.json({
       success: true,
       message: 'Email de verificación enviado',
-      ticket_url: (job && (job.id || job.ticket_url)) || null
+      ticket_url: (job && (job.id || job.ticket_url)) || null,
     })
   } catch (e: any) {
     res.status(500).json({ message: e?.message || 'Error enviando verificación' })
@@ -56,7 +64,9 @@ app.get('/auth/check-verification', requireAuth, async (req: Request, res: Respo
   }
 })
 
-// Guardar puntaje del juego de memoria
+// ============== MEMORY GAME ENDPOINTS ==============
+
+// Guardar puntaje del juego de memoria - AHORA GUARDA EN FIRESTORE
 app.post('/games/memory/score', requireAuth, async (req: Request, res: Response) => {
   try {
     const { score, timeRemaining, attempts, completed } = req.body as {
@@ -72,57 +82,86 @@ app.post('/games/memory/score', requireAuth, async (req: Request, res: Response)
       return res.status(400).json({ message: 'Invalid score' })
     }
 
-    // Guardar en base de datos (aquí iría la lógica de Firestore/DB)
-    // Por ahora retornamos el score guardado
-    const gameScore = {
-      userId: sub,
-      game: 'memory',
+    // Guardar en Firestore
+    const scoreData = {
       score,
       timeRemaining: timeRemaining || 0,
       attempts: attempts || 0,
       completed: completed || false,
-      timestamp: new Date().toISOString(),
     }
+
+    const docId = await saveGameScore(sub, 'memory', scoreData)
 
     res.json({
       success: true,
       message: 'Score saved successfully',
-      data: gameScore,
+      data: {
+        id: docId,
+        game: 'memory',
+        ...scoreData,
+        timestamp: new Date().toISOString(),
+      },
     })
   } catch (e: any) {
     res.status(500).json({ message: e?.message || 'Error saving score' })
   }
 })
 
-// Obtener puntajes del usuario
+// Obtener puntajes del usuario en memory - DESDE FIRESTORE
 app.get('/games/memory/scores', requireAuth, async (req: Request, res: Response) => {
   try {
     const sub = req.user?.sub as string | undefined
     if (!sub) return res.status(400).json({ message: 'No user id in token' })
 
-    // Aquí iría la lógica de obtener scores de la BD
-    // Por ahora retornamos ejemplo
+    const scores = await getUserGameScores(sub, 'memory')
+
     res.json({
       success: true,
       userId: sub,
-      scores: [
-        {
-          score: 500,
-          timeRemaining: 45,
-          attempts: 3,
-          completed: true,
-          timestamp: new Date().toISOString(),
-        },
-      ],
+      scores,
     })
   } catch (e: any) {
     res.status(500).json({ message: e?.message || 'Error fetching scores' })
   }
 })
 
+// Obtener estadísticas de memory
+app.get('/games/memory/stats', requireAuth, async (req: Request, res: Response) => {
+  try {
+    const sub = req.user?.sub as string | undefined
+    if (!sub) return res.status(400).json({ message: 'No user id in token' })
+
+    const stats = await getUserGameStats(sub, 'memory')
+
+    res.json({
+      success: true,
+      stats,
+    })
+  } catch (e: any) {
+    res.status(500).json({ message: e?.message || 'Error fetching stats' })
+  }
+})
+
+// Obtener leaderboard de memory
+app.get('/games/memory/leaderboard', requireAuth, async (req: Request, res: Response) => {
+  try {
+    const period = (req.query.period as string) || 'all'
+
+    const leaderboard = await getGameLeaderboard('memory', period as any, 10)
+
+    res.json({
+      success: true,
+      period,
+      leaderboard,
+    })
+  } catch (e: any) {
+    res.status(500).json({ message: e?.message || 'Error fetching leaderboard' })
+  }
+})
+
 // ============== TRIVIA GAME ENDPOINTS ==============
 
-// Guardar puntaje de trivia
+// Guardar puntaje de trivia - AHORA GUARDA EN FIRESTORE
 app.post('/games/trivia/score', requireAuth, async (req: Request, res: Response) => {
   try {
     const { score, correctAnswers, totalQuestions, avgResponseTime, maxConsecutive } = req.body as {
@@ -139,68 +178,46 @@ app.post('/games/trivia/score', requireAuth, async (req: Request, res: Response)
       return res.status(400).json({ message: 'Invalid score' })
     }
 
-    const gameScore = {
-      userId: sub,
-      game: 'trivia',
+    const scoreData = {
       score,
       correctAnswers: correctAnswers || 0,
       totalQuestions: totalQuestions || 10,
       avgResponseTime: avgResponseTime || 0,
       maxConsecutive: maxConsecutive || 0,
-      timestamp: new Date().toISOString(),
     }
+
+    const docId = await saveGameScore(sub, 'trivia', scoreData)
 
     res.json({
       success: true,
       message: 'Trivia score saved successfully',
-      data: gameScore,
+      data: {
+        id: docId,
+        game: 'trivia',
+        ...scoreData,
+        timestamp: new Date().toISOString(),
+      },
     })
   } catch (e: any) {
     res.status(500).json({ message: e?.message || 'Error saving trivia score' })
   }
 })
 
-// Obtener puntajes de trivia del usuario
+// Obtener puntajes de trivia del usuario - DESDE FIRESTORE
 app.get('/games/trivia/scores', requireAuth, async (req: Request, res: Response) => {
   try {
     const sub = req.user?.sub as string | undefined
     if (!sub) return res.status(400).json({ message: 'No user id in token' })
 
+    const scores = await getUserGameScores(sub, 'trivia')
+
     res.json({
       success: true,
       userId: sub,
-      scores: [
-        {
-          score: 650,
-          correctAnswers: 8,
-          totalQuestions: 10,
-          avgResponseTime: 7.5,
-          maxConsecutive: 5,
-          timestamp: new Date().toISOString(),
-        },
-      ],
+      scores,
     })
   } catch (e: any) {
     res.status(500).json({ message: e?.message || 'Error fetching trivia scores' })
-  }
-})
-
-// Obtener leaderboard de trivia
-app.get('/games/trivia/leaderboard', requireAuth, async (req: Request, res: Response) => {
-  try {
-    const period = req.query.period as string || 'all'
-
-    res.json({
-      success: true,
-      period: period,
-      leaderboard: [
-        { rank: 1, username: 'DinoMaster', score: 950 },
-        { rank: 2, username: 'TriviaKing', score: 920 },
-        { rank: 3, username: 'DinosauroExpert', score: 890 },
-      ],
-    })
-  } catch (e: any) {
-    res.status(500).json({ message: e?.message || 'Error fetching leaderboard' })
   }
 })
 
@@ -210,23 +227,37 @@ app.get('/games/trivia/stats', requireAuth, async (req: Request, res: Response) 
     const sub = req.user?.sub as string | undefined
     if (!sub) return res.status(400).json({ message: 'No user id in token' })
 
+    const stats = await getUserGameStats(sub, 'trivia')
+
     res.json({
       success: true,
-      stats: {
-        totalGames: 5,
-        averageScore: 650,
-        bestScore: 850,
-        accuracy: 75,
-      },
+      stats,
     })
   } catch (e: any) {
     res.status(500).json({ message: e?.message || 'Error fetching stats' })
   }
 })
 
+// Obtener leaderboard de trivia
+app.get('/games/trivia/leaderboard', requireAuth, async (req: Request, res: Response) => {
+  try {
+    const period = (req.query.period as string) || 'all'
+
+    const leaderboard = await getGameLeaderboard('trivia', period as any, 10)
+
+    res.json({
+      success: true,
+      period,
+      leaderboard,
+    })
+  } catch (e: any) {
+    res.status(500).json({ message: e?.message || 'Error fetching leaderboard' })
+  }
+})
+
 // ============== PUZZLE GAME ENDPOINTS ==============
 
-// Guardar puntaje de puzzle
+// Guardar puntaje de puzzle - AHORA GUARDA EN FIRESTORE
 app.post('/games/puzzle/score', requireAuth, async (req: Request, res: Response) => {
   try {
     const { score, movements, difficulty, time, usedHint } = req.body as {
@@ -243,65 +274,77 @@ app.post('/games/puzzle/score', requireAuth, async (req: Request, res: Response)
       return res.status(400).json({ message: 'Invalid score' })
     }
 
-    const gameScore = {
-      userId: sub,
-      game: 'puzzle',
+    const scoreData = {
       score,
       movements: movements || 0,
       difficulty: difficulty || 'normal',
       time: time || 0,
       usedHint: usedHint || false,
-      timestamp: new Date().toISOString(),
     }
+
+    const docId = await saveGameScore(sub, 'puzzle', scoreData)
 
     res.json({
       success: true,
       message: 'Puzzle score saved successfully',
-      data: gameScore,
+      data: {
+        id: docId,
+        game: 'puzzle',
+        ...scoreData,
+        timestamp: new Date().toISOString(),
+      },
     })
   } catch (e: any) {
     res.status(500).json({ message: e?.message || 'Error saving puzzle score' })
   }
 })
 
-// Obtener puntajes de puzzle del usuario
+// Obtener puntajes de puzzle del usuario - DESDE FIRESTORE
 app.get('/games/puzzle/scores', requireAuth, async (req: Request, res: Response) => {
   try {
     const sub = req.user?.sub as string | undefined
     if (!sub) return res.status(400).json({ message: 'No user id in token' })
 
+    const scores = await getUserGameScores(sub, 'puzzle')
+
     res.json({
       success: true,
       userId: sub,
-      scores: [
-        {
-          score: 1400,
-          movements: 12,
-          difficulty: 'normal',
-          time: 240,
-          usedHint: false,
-          timestamp: new Date().toISOString(),
-        },
-      ],
+      scores,
     })
   } catch (e: any) {
     res.status(500).json({ message: e?.message || 'Error fetching puzzle scores' })
   }
 })
 
-// Obtener leaderboard de puzzle
-app.get('/games/puzzle/leaderboard', requireAuth, async (req: Request, res: Response) => {
+// Obtener estadísticas de puzzle
+app.get('/games/puzzle/stats', requireAuth, async (req: Request, res: Response) => {
   try {
-    const period = req.query.period as string || 'all'
+    const sub = req.user?.sub as string | undefined
+    if (!sub) return res.status(400).json({ message: 'No user id in token' })
+
+    const stats = await getUserGameStats(sub, 'puzzle')
 
     res.json({
       success: true,
-      period: period,
-      leaderboard: [
-        { rank: 1, username: 'PuzzleMaster', score: 1950 },
-        { rank: 2, username: 'PuzzleKing', score: 1920 },
-        { rank: 3, username: 'PuzzleExpert', score: 1890 },
-      ],
+      stats,
+    })
+  } catch (e: any) {
+    res.status(500).json({ message: e?.message || 'Error fetching stats' })
+  }
+})
+
+// Obtener leaderboard de puzzle
+app.get('/games/puzzle/leaderboard', requireAuth, async (req: Request, res: Response) => {
+  try {
+    const period = (req.query.period as string) || 'all'
+
+    const leaderboard = await getGameLeaderboard('puzzle', period as any, 10)
+
+    res.json({
+      success: true,
+      period,
+      leaderboard,
     })
   } catch (e: any) {
     res.status(500).json({ message: e?.message || 'Error fetching leaderboard' })
@@ -310,7 +353,7 @@ app.get('/games/puzzle/leaderboard', requireAuth, async (req: Request, res: Resp
 
 // ============== RACE GAME ENDPOINTS ==============
 
-// Guardar puntaje de carrera
+// Guardar puntaje de carrera - AHORA GUARDA EN FIRESTORE
 app.post('/games/race/score', requireAuth, async (req: Request, res: Response) => {
   try {
     const { score, position, time, clickCount, competitorCount, winner } = req.body as {
@@ -328,70 +371,100 @@ app.post('/games/race/score', requireAuth, async (req: Request, res: Response) =
       return res.status(400).json({ message: 'Invalid score' })
     }
 
-    const gameScore = {
-      userId: sub,
-      game: 'race',
+    const scoreData = {
       score,
       position: position || 0,
       time: time || 0,
       clickCount: clickCount || 0,
       competitorCount: competitorCount || 2,
       winner: winner || false,
-      timestamp: new Date().toISOString(),
     }
+
+    const docId = await saveGameScore(sub, 'race', scoreData)
 
     res.json({
       success: true,
       message: 'Race score saved successfully',
-      data: gameScore,
+      data: {
+        id: docId,
+        game: 'race',
+        ...scoreData,
+        timestamp: new Date().toISOString(),
+      },
     })
   } catch (e: any) {
     res.status(500).json({ message: e?.message || 'Error saving race score' })
   }
 })
 
-// Obtener puntajes de carrera del usuario
+// Obtener puntajes de carrera del usuario - DESDE FIRESTORE
 app.get('/games/race/scores', requireAuth, async (req: Request, res: Response) => {
   try {
     const sub = req.user?.sub as string | undefined
     if (!sub) return res.status(400).json({ message: 'No user id in token' })
 
+    const scores = await getUserGameScores(sub, 'race')
+
     res.json({
       success: true,
       userId: sub,
-      scores: [
-        {
-          score: 465,
-          position: 1,
-          time: 15,
-          clickCount: 20,
-          competitorCount: 2,
-          winner: true,
-          timestamp: new Date().toISOString(),
-        },
-      ],
+      scores,
     })
   } catch (e: any) {
     res.status(500).json({ message: e?.message || 'Error fetching race scores' })
   }
 })
 
-// Obtener leaderboard de carrera
-app.get('/games/race/leaderboard', requireAuth, async (req: Request, res: Response) => {
+// Obtener estadísticas de carrera
+app.get('/games/race/stats', requireAuth, async (req: Request, res: Response) => {
   try {
-    const period = req.query.period as string || 'all'
+    const sub = req.user?.sub as string | undefined
+    if (!sub) return res.status(400).json({ message: 'No user id in token' })
+
+    const stats = await getUserGameStats(sub, 'race')
 
     res.json({
       success: true,
-      period: period,
-      leaderboard: [
-        { rank: 1, username: 'RaceMaster', score: 550, wins: 12 },
-        { rank: 2, username: 'RaceKing', score: 520, wins: 11 },
-        { rank: 3, username: 'RaceExpert', score: 490, wins: 10 },
-      ],
+      stats,
+    })
+  } catch (e: any) {
+    res.status(500).json({ message: e?.message || 'Error fetching stats' })
+  }
+})
+
+// Obtener leaderboard de carrera
+app.get('/games/race/leaderboard', requireAuth, async (req: Request, res: Response) => {
+  try {
+    const period = (req.query.period as string) || 'all'
+
+    const leaderboard = await getGameLeaderboard('race', period as any, 10)
+
+    res.json({
+      success: true,
+      period,
+      leaderboard,
     })
   } catch (e: any) {
     res.status(500).json({ message: e?.message || 'Error fetching leaderboard' })
+  }
+})
+
+// ============== USUARIO ENDPOINTS ==============
+
+// Obtener estadísticas generales del usuario
+app.get('/users/stats', requireAuth, async (req: Request, res: Response) => {
+  try {
+    const sub = req.user?.sub as string | undefined
+    if (!sub) return res.status(400).json({ message: 'No user id in token' })
+
+    const stats = await getUserGeneralStats(sub)
+
+    res.json({
+      success: true,
+      stats,
+    })
+  } catch (e: any) {
+    res.status(500).json({ message: e?.message || 'Error fetching user stats' })
   }
 })
 
