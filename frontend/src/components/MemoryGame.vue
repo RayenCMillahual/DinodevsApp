@@ -22,8 +22,61 @@
       </div>
     </div>
 
+    <!-- Game Won Results Screen -->
+    <div v-if="gameOver && !timeoutGameOver" class="results-overlay">
+      <div class="results-card">
+        <div class="results-header">
+          <i class="fas fa-trophy"></i>
+          <h1>¡Ganaste!</h1>
+        </div>
+
+        <div class="results-body">
+          <p class="congratulations">{{ getCongratulationsMessage() }}</p>
+
+          <div class="stats-grid">
+            <div class="stat-box">
+              <span class="stat-icon">⏱️</span>
+              <span class="stat-label">Tiempo</span>
+              <span class="stat-value">{{ getTimeSpent() }}s</span>
+            </div>
+
+            <div class="stat-box">
+              <span class="stat-icon">🎯</span>
+              <span class="stat-label">Intentos</span>
+              <span class="stat-value">{{ attemptCount }}</span>
+            </div>
+
+            <div class="stat-box">
+              <span class="stat-icon">⭐</span>
+              <span class="stat-label">Puntos</span>
+              <span class="stat-value">{{ calculateScore() }}</span>
+            </div>
+
+            <div class="stat-box">
+              <span class="stat-icon">🏅</span>
+              <span class="stat-label">Eficiencia</span>
+              <span class="stat-value">{{ getEfficiency() }}%</span>
+            </div>
+          </div>
+
+          <div class="performance-message">
+            <p>{{ getPerformanceMessage() }}</p>
+          </div>
+        </div>
+
+        <div class="results-footer">
+          <button @click="restartGame" class="btn-again">
+            <i class="fas fa-redo"></i> Jugar de Nuevo
+          </button>
+          <button @click="finishGame" class="btn-finish">
+            <i class="fas fa-home"></i> Volver al Menú
+          </button>
+        </div>
+      </div>
+    </div>
+
     <!-- Game Board -->
-    <div v-if="!timeoutGameOver" class="game-board">
+    <div v-if="!timeoutGameOver && !gameOver" class="game-board">
       <div
         class="card"
         v-for="(card, index) in shuffledCards"
@@ -132,10 +185,65 @@ function checkMatch() {
     gameOver.value = true
     stopTimer()
     emit('game-finished', {
+      score: calculateScore(),
       timeRemaining: timeRemaining.value,
       attempts: attemptCount.value
     })
   }
+}
+
+function getTimeSpent() {
+  return 60 - timeRemaining.value
+}
+
+function calculateScore() {
+  const timeSpent = getTimeSpent()
+  const baseScore = 100
+  const timeBonus = Math.max(0, (60 - timeSpent) * 2)
+  const efficiencyBonus = Math.max(0, (6 - attemptCount.value) * 10)
+  return Math.round(baseScore + timeBonus + efficiencyBonus)
+}
+
+function getEfficiency() {
+  const perfectAttempts = 6
+  return Math.round(((perfectAttempts / attemptCount.value) * 100))
+}
+
+function getCongratulationsMessage() {
+  const messages = [
+    '¡Excelente trabajo!',
+    '¡Eres un maestro de la memoria!',
+    '¡Increíble velocidad!',
+    '¡Muy bien, dinosaurio!',
+    '¡Ganaste con estilo!'
+  ]
+  return messages[Math.floor(Math.random() * messages.length)]
+}
+
+function getPerformanceMessage() {
+  const efficiency = getEfficiency()
+  const timeSpent = getTimeSpent()
+
+  if (efficiency >= 100 && timeSpent <= 20) {
+    return '🌟 ¡Perfección! Completaste el juego sin errores en tiempo récord.'
+  } else if (efficiency >= 90) {
+    return '⭐ ¡Excelente desempeño! Muy pocos errores y tiempo muy bueno.'
+  } else if (efficiency >= 80) {
+    return '👍 ¡Muy bien! Buen control de memoria.'
+  } else if (efficiency >= 60) {
+    return '📈 ¡Buen intento! Sigue practicando para mejorar.'
+  } else {
+    return '💪 ¡Sigue intentando! La práctica hace al maestro.'
+  }
+}
+
+function finishGame() {
+  const score = calculateScore()
+  emit('game-finished', {
+    score: score,
+    timeRemaining: timeRemaining.value,
+    attempts: attemptCount.value
+  })
 }
 
 function restartGame() {
@@ -183,17 +291,19 @@ onBeforeUnmount(() => {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   grid-template-rows: repeat(2, 1fr);
-  gap: 15px;
-  margin: 20px auto;
+  gap: clamp(8px, 2vw, 20px);
+  margin: clamp(10px, 3vw, 30px) auto;
   justify-items: center;
-  width: 100%;
-  max-width: 600px;
-  overflow: hidden;
+  width: clamp(280px, 90vw, 600px);
+  max-width: 100%;
+  overflow: visible;
+  padding: 0 10px;
+  box-sizing: border-box;
 }
 
 .card {
-  width: 150px;
-  height: 150px;
+  width: clamp(90px, 22vw, 150px);
+  height: clamp(90px, 22vw, 150px);
   background-color: #3c6652;
   color: #f0ead2;
   display: flex;
@@ -223,12 +333,13 @@ onBeforeUnmount(() => {
   height: 100%;
   object-fit: cover;
   border-radius: 15px;
-  visibility: hidden;
-  transition: visibility 0.5s ease;
+  opacity: 0;
+  transition: opacity 0.3s ease;
 }
 
-.card.flipped img {
-  visibility: visible;
+.card.flipped img,
+.card.matched img {
+  opacity: 1;
 }
 
 .card-inner {
@@ -269,42 +380,79 @@ onBeforeUnmount(() => {
   align-items: center;
   height: 100%;
   width: 100%;
-  font-size: 2.5rem;
+  font-size: clamp(1.5rem, 5vw, 2.5rem);
 }
 
 @media (max-width: 768px) {
   .game-board {
-    grid-template-columns: repeat(3, 1fr);
-    grid-template-rows: repeat(2, 1fr);
-    width: 100%;
-    gap: 10px;
+    gap: clamp(8px, 1.5vw, 15px);
   }
 
   .card {
-    width: 120px;
-    height: 120px;
+    width: clamp(70px, 20vw, 120px);
+    height: clamp(70px, 20vw, 120px);
   }
 
-  .card-back-content {
-    font-size: 2rem;
+  .game-timer-container {
+    margin: 15px 0;
+    padding: 12px 20px;
+  }
+
+  .timer-display {
+    font-size: clamp(1.5rem, 4vw, 2rem);
   }
 }
 
 @media (max-width: 480px) {
+  .memory-game {
+    padding: 15px;
+  }
+
   .game-board {
-    grid-template-columns: repeat(2, 1fr);
-    grid-template-rows: repeat(3, 1fr);
-    width: 90%;
-    gap: 8px;
+    grid-template-columns: repeat(3, 1fr);
+    width: clamp(280px, 90vw, 100%);
+    gap: clamp(6px, 1.5vw, 12px);
+    padding: 0;
   }
 
   .card {
-    width: 90px;
-    height: 90px;
+    width: clamp(60px, 18vw, 100px);
+    height: clamp(60px, 18vw, 100px);
   }
 
   .card-back-content {
-    font-size: 1.5rem;
+    font-size: clamp(1rem, 3vw, 1.5rem);
+  }
+
+  .game-timer-container {
+    margin: 12px 0;
+    padding: 10px 15px;
+  }
+
+  .timer-display {
+    font-size: clamp(1.3rem, 3.5vw, 1.8rem);
+  }
+
+  .timer-display i {
+    font-size: clamp(1.2rem, 3.5vw, 1.6rem);
+  }
+
+  .timeout-content {
+    padding: 25px 20px;
+    max-width: 90%;
+  }
+
+  .timeout-content i {
+    font-size: clamp(2.5rem, 8vw, 3.5rem);
+  }
+
+  .timeout-content h2 {
+    font-size: clamp(1.3rem, 4vw, 1.8rem);
+  }
+
+  .btn-restart {
+    padding: 12px 24px;
+    font-size: clamp(0.9rem, 3vw, 1rem);
   }
 }
 
@@ -318,7 +466,7 @@ onBeforeUnmount(() => {
 }
 
 .timer-display {
-  font-size: 2.5rem;
+  font-size: clamp(1.8rem, 5vw, 2.5rem);
   font-weight: 700;
   color: #4ade80;
   display: flex;
@@ -330,7 +478,7 @@ onBeforeUnmount(() => {
 }
 
 .timer-display i {
-  font-size: 2.2rem;
+  font-size: clamp(1.6rem, 4.5vw, 2.2rem);
 }
 
 .timer-critical {
@@ -433,6 +581,174 @@ onBeforeUnmount(() => {
   transform: scale(0.95);
 }
 
+/* Results Screen Styles */
+.results-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: rgba(0, 0, 0, 0.8);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  z-index: 1000;
+  animation: fadeIn 0.3s ease;
+}
+
+.results-card {
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  border-radius: 20px;
+  padding: clamp(20px, 5vw, 40px);
+  max-width: 500px;
+  width: 90%;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+  animation: slideUp 0.4s ease;
+  color: white;
+}
+
+.results-header {
+  text-align: center;
+  margin-bottom: 30px;
+}
+
+.results-header i {
+  font-size: clamp(2.5rem, 8vw, 4rem);
+  color: #ffd700;
+  display: block;
+  margin-bottom: 15px;
+  animation: bounce 0.6s ease;
+}
+
+.results-header h1 {
+  font-size: clamp(1.8rem, 5vw, 2.5rem);
+  margin: 0;
+  color: white;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.2);
+}
+
+.congratulations {
+  text-align: center;
+  font-size: clamp(1rem, 3vw, 1.3rem);
+  margin-bottom: 25px;
+  font-weight: 600;
+}
+
+.stats-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: clamp(15px, 3vw, 20px);
+  margin-bottom: 25px;
+}
+
+.stat-box {
+  background: rgba(255, 255, 255, 0.15);
+  border-radius: 12px;
+  padding: clamp(12px, 2vw, 18px);
+  text-align: center;
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  transition: all 0.3s ease;
+}
+
+.stat-box:hover {
+  background: rgba(255, 255, 255, 0.25);
+  transform: translateY(-4px);
+}
+
+.stat-icon {
+  display: block;
+  font-size: clamp(1.5rem, 4vw, 2rem);
+  margin-bottom: 8px;
+}
+
+.stat-label {
+  display: block;
+  font-size: clamp(0.75rem, 2vw, 0.9rem);
+  color: rgba(255, 255, 255, 0.8);
+  margin-bottom: 5px;
+  text-transform: uppercase;
+  font-weight: 600;
+}
+
+.stat-value {
+  display: block;
+  font-size: clamp(1.5rem, 4vw, 2rem);
+  font-weight: 700;
+  color: #ffd700;
+}
+
+.performance-message {
+  background: rgba(255, 255, 255, 0.1);
+  border-radius: 12px;
+  padding: clamp(12px, 2vw, 18px);
+  margin-bottom: 25px;
+  text-align: center;
+  border-left: 4px solid #ffd700;
+}
+
+.performance-message p {
+  margin: 0;
+  font-size: clamp(0.9rem, 2.5vw, 1.1rem);
+  line-height: 1.5;
+}
+
+.results-footer {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: clamp(10px, 2vw, 15px);
+}
+
+.btn-again,
+.btn-finish {
+  padding: clamp(12px, 2vw, 16px) clamp(16px, 3vw, 24px);
+  border: none;
+  border-radius: 10px;
+  cursor: pointer;
+  font-weight: 600;
+  font-size: clamp(0.9rem, 2vw, 1rem);
+  transition: all 0.3s ease;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.btn-again {
+  background: white;
+  color: #667eea;
+}
+
+.btn-again:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 20px rgba(255, 255, 255, 0.3);
+}
+
+.btn-finish {
+  background: rgba(255, 255, 255, 0.2);
+  color: white;
+  border: 2px solid white;
+}
+
+.btn-finish:hover {
+  background: rgba(255, 255, 255, 0.3);
+  transform: translateY(-2px);
+}
+
+.btn-again:active,
+.btn-finish:active {
+  transform: scale(0.95);
+}
+
+@keyframes bounce {
+  0%, 100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-10px);
+  }
+}
+
 @keyframes fadeIn {
   from {
     opacity: 0;
@@ -450,34 +766,6 @@ onBeforeUnmount(() => {
   to {
     opacity: 1;
     transform: translateY(0);
-  }
-}
-
-@media (max-width: 768px) {
-  .game-timer-container {
-    margin: 15px 0;
-    padding: 12px 20px;
-  }
-
-  .timer-display {
-    font-size: 2rem;
-  }
-
-  .timer-display i {
-    font-size: 1.8rem;
-  }
-
-  .timeout-content {
-    padding: 30px 20px;
-    max-width: 90%;
-  }
-
-  .timeout-content i {
-    font-size: 3rem;
-  }
-
-  .timeout-content h2 {
-    font-size: 1.5rem;
   }
 }
 </style>

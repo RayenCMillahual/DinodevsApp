@@ -203,7 +203,7 @@ onUnmounted(() => {
 
 .intro h1 {
   color: #2e4d3d;
-  font-size: 2rem;
+  font-size: clamp(1.3rem, 5vw, 2.5rem);
   margin-bottom: 10px;
   font-family: Impact, Haettenschweiler, 'Arial Narrow Bold', sans-serif;
 }
@@ -235,6 +235,7 @@ onUnmounted(() => {
   font-family: 'Trebuchet MS', 'Lucida Sans Unicode', 'Lucida Grande', 'Lucida Sans', Arial, sans-serif;
   color: #f0ead2;
   text-shadow: rgb(0, 2, 1) 5px 5px 6px;
+  font-size: clamp(1.3rem, 5vw, 2rem);
 }
 
 .timeline {
@@ -277,16 +278,17 @@ onUnmounted(() => {
 h3 {
   text-shadow: rgb(0, 2, 1) 5px 5px 6px;
   margin-top: 20px;
-  font-size: 1rem;
+  font-size: clamp(0.9rem, 3vw, 1.2rem);
   color: #eefff1;
 }
 
 h4 {
   color: rgba(243, 201, 86, 0.89);
+  font-size: clamp(0.8rem, 2.5vw, 1rem);
 }
 
 p {
-  font-size: 16px;
+  font-size: clamp(0.85rem, 2vw, 16px);
   color: #ffffff;
   margin-top: 5px;
 }
@@ -296,6 +298,7 @@ p {
   font-family: 'Trebuchet MS', 'Lucida Sans Unicode', 'Lucida Grande', 'Lucida Sans', Arial, sans-serif;
   color: #f0ead2;
   text-shadow: rgb(0, 2, 1) 5px 5px 6px;
+  font-size: clamp(1.3rem, 5vw, 2rem);
 }
 
 /* Carrusel Moderno */
@@ -503,13 +506,50 @@ p {
 }
 
 /* Responsivo */
+@media (max-width: 1024px) {
+  .foto-intro {
+    width: 220px;
+    height: 220px;
+    padding-right: 3%;
+  }
+
+  .intro {
+    padding: 15px;
+  }
+
+  .intro h1 {
+    font-size: clamp(1.2rem, 4vw, 2rem);
+  }
+
+  .timeline {
+    margin: 30px 20px;
+    justify-content: center;
+    gap: 1rem;
+  }
+
+  .timeline-item {
+    max-width: 200px;
+    flex: 0 1 45%;
+  }
+
+  .carousel {
+    width: 85%;
+    max-width: 700px;
+  }
+
+  .carousel-button {
+    width: 48px;
+    height: 48px;
+  }
+}
+
 @media (max-width: 768px) {
   .intro h1 {
-    font-size: 1.8rem;
+    font-size: clamp(1.1rem, 3.5vw, 1.5rem);
   }
 
   .intro p {
-    font-size: 1rem;
+    font-size: clamp(0.85rem, 2.5vw, 1rem);
   }
 
   .timeline {
@@ -634,6 +674,108 @@ p {
     font-size: 0.9rem;
     top: 0.75rem;
     right: 0.75rem;
+  }
+}
+
+@media (max-width: 320px) {
+  .dino-info {
+    padding: 5px;
+  }
+
+  .bienvenida {
+    flex-direction: column;
+  }
+
+  .foto-intro {
+    width: 150px;
+    height: 150px;
+    padding-right: 0;
+    margin: 10px auto;
+  }
+
+  .intro {
+    padding: 10px;
+  }
+
+  .intro h1 {
+    font-size: clamp(0.9rem, 2.5vw, 1.2rem);
+  }
+
+  .intro p {
+    font-size: clamp(0.75rem, 2vw, 0.85rem);
+    line-height: 1.4;
+  }
+
+  .linea-titulo,
+  .card-titulo {
+    font-size: clamp(0.9rem, 3vw, 1.2rem);
+    padding-top: 10px;
+  }
+
+  h3 {
+    font-size: clamp(0.75rem, 2.5vw, 0.9rem);
+    margin-top: 10px;
+  }
+
+  h4 {
+    font-size: clamp(0.65rem, 2vw, 0.75rem);
+  }
+
+  p {
+    font-size: clamp(0.7rem, 1.8vw, 0.8rem);
+  }
+
+  .timeline {
+    margin: 15px 5px;
+    padding: 10px 0;
+  }
+
+  .timeline-item {
+    margin-bottom: 15px;
+    max-width: 100%;
+  }
+
+  .carousel-container {
+    gap: 0.5rem;
+    padding: 0;
+  }
+
+  .carousel {
+    width: 100%;
+    max-width: 100%;
+    padding: 0.5rem 0;
+    border-radius: 10px;
+  }
+
+  .carousel-button {
+    width: 35px;
+    height: 35px;
+    font-size: 0.9rem;
+  }
+
+  .prev {
+    left: 5px;
+  }
+
+  .next {
+    right: 5px;
+  }
+
+  .carousel-indicators {
+    gap: 0.3rem;
+  }
+
+  .indicator-dot {
+    width: 6px;
+    height: 6px;
+  }
+
+  .autoplay-toggle {
+    width: 30px;
+    height: 30px;
+    font-size: 0.8rem;
+    top: 0.5rem;
+    right: 0.5rem;
   }
 }
 </style>

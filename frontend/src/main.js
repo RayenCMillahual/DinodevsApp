@@ -4,6 +4,7 @@ import App from './App.vue'
 import router from './router'
 import { createAuth0 } from '@auth0/auth0-vue'
 import './index.css'
+import './styles/animations.css'
 
 const app = createApp(App)
 

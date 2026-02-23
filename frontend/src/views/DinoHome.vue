@@ -216,6 +216,14 @@ defineProps()
   box-sizing: border-box;
 }
 
+.container h1 {
+  font-size: clamp(1.8rem, 6vw, 2.5rem);
+}
+
+.container h2 {
+  font-size: clamp(1rem, 4vw, 1.5rem);
+}
+
 .feature-container {
   display: flex;
   justify-content: center;
@@ -416,13 +424,22 @@ defineProps()
   .container {
     padding: 1.5rem 1rem;
   }
-  
+
+  .container h1 {
+    font-size: clamp(1.6rem, 5vw, 2.2rem);
+  }
+
+  .container h2 {
+    font-size: clamp(0.95rem, 3.5vw, 1.3rem);
+  }
+
   .feature-container {
     gap: 1rem;
   }
-  
+
   .card {
     min-width: 250px;
+    max-width: 320px;
   }
 }
 
@@ -431,15 +448,15 @@ defineProps()
     padding: 1rem 0.5rem;
     background-attachment: scroll;
   }
-  
-  h1 {
-    font-size: 1.8rem !important;
-    margin-top: 1rem !important;
+
+  .container h1 {
+    font-size: clamp(1.4rem, 4.5vw, 1.8rem);
+    margin-top: 1rem;
     padding: 0 1rem;
   }
-  
-  h2 {
-    font-size: 1.2rem !important;
+
+  .container h2 {
+    font-size: clamp(0.9rem, 3vw, 1.2rem);
     padding: 0 1rem;
   }
   
@@ -487,14 +504,14 @@ defineProps()
     padding: 1rem 0.25rem;
     min-height: 100vh;
   }
-  
-  h1 {
-    font-size: 1.5rem !important;
+
+  .container h1 {
+    font-size: clamp(1.2rem, 3.5vw, 1.5rem);
     line-height: 1.3;
   }
-  
-  h2 {
-    font-size: 1.1rem !important;
+
+  .container h2 {
+    font-size: clamp(0.8rem, 2.5vw, 1rem);
   }
   
   .card {
@@ -535,9 +552,13 @@ defineProps()
   .container {
     padding: 0.5rem 0.25rem;
   }
-  
-  h1 {
-    font-size: 1.3rem !important;
+
+  .container h1 {
+    font-size: clamp(1rem, 3vw, 1.3rem);
+  }
+
+  .container h2 {
+    font-size: clamp(0.75rem, 2vw, 0.9rem);
   }
   
   .card {

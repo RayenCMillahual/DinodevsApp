@@ -4,7 +4,7 @@ import DinoJuegos from '@/views/DinoJuegos.vue';
 import DinoInformacion from '@/views/DinoInformacion.vue';
 import MemoryGame from '@/components/MemoryGame.vue';
 import RegisterPrompt from '@/views/RegisterPrompt.vue';
-import Error401 from '@/pages/Error401.vue';
+import UserProfile from '@/views/UserProfile.vue';
 
 // Helper para obtener instancia de Auth0 desde localStorage (set por App.vue)
 function getAuth0Instance() {
@@ -123,16 +123,6 @@ const routes = [
     }
   },
 
-  // RUTA ERROR 401 - No Autorizado
-  {
-    path: '/error-401',
-    component: Error401,
-    name: 'error-401',
-    meta: {
-      title: 'Error 401 - No Autorizado'
-    }
-  },
-
   // Juegos (requiere autenticación y email verificado)
   {
     path: '/juegos',
@@ -170,14 +160,26 @@ const routes = [
   },
   
   // Register Prompt (solo requiere autenticación)
-  { 
-    path: '/register-prompt', 
+  {
+    path: '/register-prompt',
     component: RegisterPrompt,
     name: 'register-prompt',
     beforeEnter: requiresAuth,
     meta: {
       requiresAuth: true,
       title: 'Verificar Email - DinosDevs'
+    }
+  },
+
+  // User Profile (requiere autenticación)
+  {
+    path: '/perfil',
+    component: UserProfile,
+    name: 'profile',
+    beforeEnter: requiresAuth,
+    meta: {
+      requiresAuth: true,
+      title: 'Mi Perfil - DinosDevs'
     }
   },
 

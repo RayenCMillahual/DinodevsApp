@@ -1,1537 +1,836 @@
 <template>
   <div class="juegos-container">
-    <div class="botones-superiores">
-      <button v-if="vistaActual === 'memoria'" @click="volverAJuegos">
-        <i class="fas fa-arrow-left"></i> Volver a Juegos
-      </button>
-      <button @click="openProfileView" class="btn-profile">
-        <i class="fas fa-user-circle"></i> Mi Perfil
-      </button>
-      <button @click="cerrarSesion">
-        <i class="fas fa-sign-out-alt"></i> Cerrar Sesión
-      </button>
-    </div>
-
-    <!-- Vista principal de juegos -->
-    <div v-if="vistaActual === 'juegos'" class="vista-juegos">
-      <h1 class="titulo-principal">
-        <i class="fas fa-gamepad"></i>
-        DinoJuegos
-      </h1>
-      <p class="subtitulo">¡Explora y juega con los dinosaurios!</p>
-      
-      <div class="juegos-grid">
-        <div class="juego-item" @click="iniciarMemoryGame">
-          <i class="fas fa-brain"></i>
-          <span>Memoria de Dinosaurios</span>
-          <small>Encuentra las parejas</small>
-        </div>
-
-        <div class="juego-item" @click="iniciarPuzzleGame">
-          <i class="fas fa-puzzle-piece"></i>
-          <span>Rompecabezas Dino</span>
-          <small>Arma el puzzle</small>
-        </div>
-
-        <div class="juego-item" @click="iniciarTriviaGame">
-          <i class="fas fa-trophy"></i>
-          <span>Trivia Jurásica</span>
-          <small>Responde preguntas</small>
-        </div>
-
-        <div class="juego-item" @click="iniciarRaceGame">
-          <i class="fas fa-running"></i>
-          <span>Carrera Dino</span>
-          <small>¡Gana la carrera!</small>
+    <!-- Header -->
+    <header class="juegos-header">
+      <div class="header-content">
+        <h1>🦖 Dino Games</h1>
+        <div class="user-info">
+          <span>{{ userEmail }}</span>
+          <button @click="goToProfile" class="btn-profile">👤 Perfil</button>
+          <button @click="logout" class="btn-logout">Salir</button>
         </div>
       </div>
-    </div>
+    </header>
 
-    <!-- Vista del Memory Game con mejoras -->
-    <div v-if="vistaActual === 'memoria'" class="memory-game-wrapper">
-      <div class="game-header">
-        <h2>Juego de Memoria: Dinosaurios</h2>
-        <div class="game-stats">
-          <div class="stat-item">
-            <i class="fas fa-stopwatch"></i>
-            <span>Tiempo: {{ tiempoFormateado }}</span>
+    <!-- Main Content -->
+    <main class="juegos-main">
+      <!-- Game Selection -->
+      <section class="game-selection" v-if="!selectedGame">
+        <h2>Elige tu Juego</h2>
+        <div class="games-grid">
+          <div class="game-card" @click="selectGame('memory')">
+            <div class="game-icon">🧠</div>
+            <h3>Memory Game</h3>
+            <p>Encuentra los pares de dinosaurios</p>
+            <span class="difficulty">⭐ Fácil</span>
           </div>
-          <div class="stat-item">
-            <i class="fas fa-sync-alt"></i>
-            <span>Intentos: {{ intentos }}</span>
+          <div class="game-card" @click="selectGame('trivia')">
+            <div class="game-icon">❓</div>
+            <h3>Trivia Dinos</h3>
+            <p>Responde preguntas sobre dinosaurios</p>
+            <span class="difficulty">⭐⭐ Medio</span>
+          </div>
+          <div class="game-card" @click="selectGame('puzzle')">
+            <div class="game-icon">🧩</div>
+            <h3>Puzzle Match</h3>
+            <p>Completa el rompecabezas</p>
+            <span class="difficulty">⭐⭐⭐ Difícil</span>
+          </div>
+          <div class="game-card" @click="selectGame('runner')">
+            <div class="game-icon">🏃</div>
+            <h3>Dino Runner</h3>
+            <p>Esquiva obstáculos en movimiento</p>
+            <span class="difficulty">⭐⭐⭐ Difícil</span>
           </div>
         </div>
-      </div>
-      
-      <!-- Componente MemoryGame original -->
-      <MemoryGame
-        ref="memoryGameRef"
-        @game-started="iniciarTimer"
-        @card-flipped="incrementarIntentos"
-        @game-finished="onGameFinished"
-        @game-timeout="onGameTimeout"
-      />
-      
-      <!-- Pantalla de victoria mejorada -->
-      <div v-if="juegoTerminado" class="game-over-overlay">
-        <div class="game-over-content">
-          <h3 v-if="puntuacionFinal > 0">¡Felicitaciones!</h3>
-          <h3 v-else>¡Juego Terminado!</h3>
+      </section>
 
-          <!-- Score Display -->
-          <div v-if="puntuacionFinal !== null" class="score-section">
-            <div class="score-badge">
-              <div class="score-number">{{ puntuacionFinal }}</div>
-              <div class="score-label">Puntos</div>
-            </div>
-            <p class="score-message">{{ mensajeScore }}</p>
-          </div>
-
-          <!-- Game Stats -->
-          <div class="game-stats-summary">
-            <p v-if="puntuacionFinal > 0">Has completado el juego en {{ tiempoFormateado }}</p>
-            <p>Con {{ intentos }} intentos</p>
-          </div>
-
-          <!-- Loading indicator while saving -->
-          <div v-if="guardandoPuntaje" class="saving-indicator">
-            <i class="fas fa-spinner-third"></i>
-            <span>Guardando puntuación...</span>
-          </div>
-
-          <div class="victory-buttons">
-            <button @click="reiniciarJuego" class="btn-reiniciar" :disabled="guardandoPuntaje">
-              <i class="fas fa-redo"></i> Jugar de Nuevo
-            </button>
-            <button @click="volverAJuegos" class="btn-volver" :disabled="guardandoPuntaje">
-              <i class="fas fa-home"></i> Volver a Juegos
-            </button>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <!-- Vista del Trivia Game -->
-    <div v-if="vistaActual === 'trivia'" class="game-wrapper">
-      <TriviaGame
-        ref="triviaGameRef"
-        @game-started="iniciarGameGeneral"
-        @game-finished="onTriviaFinished"
-      />
-
-      <!-- Trivia Game Over Overlay -->
-      <div v-if="juegoTerminado && vistaActual === 'trivia'" class="game-over-overlay">
-        <div class="game-over-content">
-          <h3>¡Trivia Completada!</h3>
-          <div v-if="puntuacionFinal !== null" class="score-section">
-            <div class="score-badge">
-              <div class="score-number">{{ puntuacionFinal }}</div>
-              <div class="score-label">Puntos</div>
-            </div>
-            <p class="score-message">{{ mensajeScore }}</p>
-          </div>
-          <div class="game-stats-summary">
-            <p>Respuestas correctas: {{ triviaStats.correctAnswers }}/{{ triviaStats.totalQuestions }}</p>
-          </div>
-          <div v-if="guardandoPuntaje" class="saving-indicator">
-            <i class="fas fa-spinner-third"></i>
-            <span>Guardando puntuación...</span>
-          </div>
-          <div class="victory-buttons">
-            <button @click="reiniciarJuegoTrivia" class="btn-reiniciar" :disabled="guardandoPuntaje">
-              <i class="fas fa-redo"></i> Jugar de Nuevo
-            </button>
-            <button @click="volverAJuegos" class="btn-volver" :disabled="guardandoPuntaje">
-              <i class="fas fa-home"></i> Volver a Juegos
-            </button>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <!-- Vista del Puzzle Game -->
-    <div v-if="vistaActual === 'puzzle'" class="game-wrapper">
-      <PuzzleGame
-        ref="puzzleGameRef"
-        @game-started="iniciarGameGeneral"
-        @game-finished="onPuzzleFinished"
-      />
-
-      <!-- Puzzle Game Over Overlay -->
-      <div v-if="juegoTerminado && vistaActual === 'puzzle'" class="game-over-overlay">
-        <div class="game-over-content">
-          <h3>¡Puzzle Completado!</h3>
-          <div v-if="puntuacionFinal !== null" class="score-section">
-            <div class="score-badge">
-              <div class="score-number">{{ puntuacionFinal }}</div>
-              <div class="score-label">Puntos</div>
-            </div>
-            <p class="score-message">{{ mensajeScore }}</p>
-          </div>
-          <div class="game-stats-summary">
-            <p>Movimientos: {{ puzzleStats.movements }}</p>
-            <p>Tiempo: {{ formatTime(puzzleStats.time) }}</p>
-          </div>
-          <div v-if="guardandoPuntaje" class="saving-indicator">
-            <i class="fas fa-spinner-third"></i>
-            <span>Guardando puntuación...</span>
-          </div>
-          <div class="victory-buttons">
-            <button @click="reiniciarJuegoPuzzle" class="btn-reiniciar" :disabled="guardandoPuntaje">
-              <i class="fas fa-redo"></i> Jugar de Nuevo
-            </button>
-            <button @click="volverAJuegos" class="btn-volver" :disabled="guardandoPuntaje">
-              <i class="fas fa-home"></i> Volver a Juegos
-            </button>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <!-- Vista del Race Game -->
-    <div v-if="vistaActual === 'race'" class="game-wrapper">
-      <RaceGame
-        ref="raceGameRef"
-        @game-started="iniciarGameGeneral"
-        @game-finished="onRaceFinished"
-      />
-
-      <!-- Race Game Over Overlay -->
-      <div v-if="juegoTerminado && vistaActual === 'race'" class="game-over-overlay">
-        <div class="game-over-content">
-          <h3>¡Carrera Terminada!</h3>
-          <div v-if="puntuacionFinal !== null" class="score-section">
-            <div class="score-badge">
-              <div class="score-number">{{ puntuacionFinal }}</div>
-              <div class="score-label">Puntos</div>
-            </div>
-            <p class="score-message">{{ mensajeScore }}</p>
-          </div>
-          <div class="game-stats-summary">
-            <p v-if="raceStats.winner">¡GANASTE!</p>
-            <p v-else>Posición final: {{ raceStats.position }}</p>
-            <p>Clics: {{ raceStats.clickCount }}</p>
-          </div>
-          <div v-if="guardandoPuntaje" class="saving-indicator">
-            <i class="fas fa-spinner-third"></i>
-            <span>Guardando puntuación...</span>
-          </div>
-          <div class="victory-buttons">
-            <button @click="reiniciarJuegoRace" class="btn-reiniciar" :disabled="guardandoPuntaje">
-              <i class="fas fa-redo"></i> Jugar de Nuevo
-            </button>
-            <button @click="volverAJuegos" class="btn-volver" :disabled="guardandoPuntaje">
-              <i class="fas fa-home"></i> Volver a Juegos
-            </button>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <!-- Notification Component -->
-    <GameNotification
-      v-if="notificationVisible"
-      :type="notificationType"
-      :gameName="notificationData.gameName"
-      :score="notificationData.score"
-      :points="notificationData.points"
-      :visible="notificationVisible"
-      @retry="handleNotificationRetry"
-      @menu="handleNotificationMenu"
-      @update-visible="notificationVisible = $event"
-    />
-
-    <!-- User Profile Component -->
-    <div v-if="showProfile" class="profile-overlay" @click="showProfile = false">
-      <div class="profile-container" @click.stop>
-        <button class="close-profile-btn" @click="showProfile = false">
-          <i class="fas fa-times"></i>
+      <!-- Game View -->
+      <section class="game-view" v-else>
+        <button class="btn-back" @click="backToSelection">
+          <i class="fas fa-arrow-left"></i> Volver
         </button>
-        <UserProfile />
-      </div>
-    </div>
+
+        <!-- Game Component -->
+        <MemoryGame v-if="selectedGame === 'memory'" @gameFinished="onGameFinished" />
+        <TriviaGame v-else-if="selectedGame === 'trivia'" @gameFinished="onGameFinished" />
+        <PuzzleGame v-else-if="selectedGame === 'puzzle'" @gameFinished="onGameFinished" />
+        <DinoRunner v-else-if="selectedGame === 'runner'" @gameFinished="onGameFinished" />
+      </section>
+
+      <!-- Stats Section -->
+      <section class="stats-section" v-if="!selectedGame">
+        <div class="stats-card">
+          <h3>Tus Estadísticas Generales</h3>
+          <div class="stats-grid">
+            <div class="stat">
+              <span class="label">Total Puntos</span>
+              <span class="value">{{ totalPoints }}</span>
+            </div>
+            <div class="stat">
+              <span class="label">Juegos Jugados</span>
+              <span class="value">{{ totalGames }}</span>
+            </div>
+            <div class="stat">
+              <span class="label">Promedio</span>
+              <span class="value">{{ averageScore }}</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Leaderboard Section -->
+      <section class="leaderboard-section" v-if="!selectedGame">
+        <h2>🏆 Leaderboard</h2>
+        <div class="leaderboard-container">
+          <table class="leaderboard-table">
+            <thead>
+              <tr>
+                <th>Ranking</th>
+                <th>Jugador</th>
+                <th>Puntuación</th>
+                <th>Juegos</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="(entry, index) in leaderboard" :key="entry.userId" :class="{ 'is-current-user': entry.userId === currentUserId }">
+                <td>{{ index + 1 }}</td>
+                <td>{{ entry.username }}</td>
+                <td><strong>{{ entry.score }}</strong></td>
+                <td>{{ entry.totalGames }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </main>
   </div>
 </template>
 
 <script setup>
-import { ref, computed, onMounted, onUnmounted } from 'vue'
+import { ref, onMounted } from 'vue'
 import { useAuth0 } from '@auth0/auth0-vue'
 import { useRouter } from 'vue-router'
-import MemoryGame from '@/components/MemoryGame.vue'
-import TriviaGame from '@/components/TriviaGame.vue'
-import PuzzleGame from '@/components/PuzzleGame.vue'
-import RaceGame from '@/components/RaceGame.vue'
-import GameNotification from '@/components/GameNotification.vue'
-import UserProfile from '@/components/UserProfile.vue'
-import { saveMemoryGameScore, calculateScore, getScoreMessage } from '@/services/scoresService'
-import { saveTriviaScore, calculateScore as calcTriviaScore, getScoreMessage as getTriviaMessage } from '@/services/triviaService'
-import { savePuzzleScore, calculateScore as calcPuzzleScore, getScoreMessage as getPuzzleMessage } from '@/services/puzzleService'
-import { saveRaceScore, calculateScore as calcRaceScore, getScoreMessage as getRaceMessage } from '@/services/raceService'
-import { useUserStats } from '@/composables/useUserStats'
+import MemoryGame from '../components/MemoryGame.vue'
+import TriviaGame from '../components/TriviaGame.vue'
+import PuzzleGame from '../components/PuzzleGame.vue'
+import DinoRunner from '../components/DinoRunner.vue'
+import { getUserGeneralStats, getGameLeaderboard, saveGameScore } from '../services/firestoreService'
+import { checkAndUnlockAchievements } from '../services/achievementsService'
 
-const { logout, getAccessTokenSilently } = useAuth0()
 const router = useRouter()
-const { recordGameScore, loadUserStats, totalPoints } = useUserStats()
+const { user, logout: auth0Logout } = useAuth0()
 
-// Referencias
-const memoryGameRef = ref(null)
-const triviaGameRef = ref(null)
-const puzzleGameRef = ref(null)
-const raceGameRef = ref(null)
+// State
+const userEmail = ref('')
+const currentUserId = ref('')
+const totalPoints = ref(0)
+const averageScore = ref(0)
+const totalGames = ref(0)
+const leaderboard = ref([])
+const selectedGame = ref(null)
+const totalStats = ref({})
 
-// Estado de la aplicación
-const vistaActual = ref('juegos')
-const juegoTerminado = ref(false)
-const puntuacionFinal = ref(null)
-const mensajeScore = ref('')
-const guardandoPuntaje = ref(false)
-
-// Notification state
-const notificationVisible = ref(false)
-const notificationType = ref('win') // 'win' o 'loss'
-const notificationData = ref({
-  gameName: '',
-  score: 0,
-  points: 0,
-  message: ''
+// Lifecycle
+onMounted(async () => {
+  if (user.value) {
+    userEmail.value = user.value.email || 'Usuario'
+    currentUserId.value = user.value.sub || ''
+    await loadUserStats()
+    await loadLeaderboard()
+  }
 })
 
-// Profile view state
-const showProfile = ref(false)
-
-// Game-specific stats
-const triviaStats = ref({ correctAnswers: 0, totalQuestions: 10 })
-const puzzleStats = ref({ movements: 0, time: 0 })
-const raceStats = ref({ winner: false, position: 0, clickCount: 0 })
-
-// Estado de estadísticas
-const intentos = ref(0)
-const tiempoInicio = ref(0)
-const tiempoActual = ref(0)
-const intervalTimer = ref(null)
-
-// Computed properties
-const tiempoFormateado = computed(() => {
-  if (tiempoInicio.value === 0) return '00:00'
-  const segundos = Math.floor((tiempoActual.value - tiempoInicio.value) / 1000)
-  const minutos = Math.floor(segundos / 60)
-  const segs = segundos % 60
-  return `${minutos.toString().padStart(2, '0')}:${segs.toString().padStart(2, '0')}`
-})
-
-// Métodos principales
-async function cerrarSesion() {
-  // Mostrar confirmación
-  const confirmar = confirm('¿Estás seguro de que quieres cerrar sesión?');
-  
-  if (!confirmar) {
-    return;
-  }
-
+// Methods
+async function loadUserStats() {
   try {
-    // Crear overlay de loading personalizado
-    const overlay = document.createElement('div');
-    overlay.className = 'logout-overlay';
-    overlay.innerHTML = `
-      <div class="logout-content">
-        <div class="logout-spinner"></div>
-        <h3>Cerrando sesión...</h3>
-        <p>Nos vemos pronto, explorador jurásico!</p>
-      </div>
-    `;
-    
-    // Agregar estilos
-    const style = document.createElement('style');
-    style.textContent = `
-      .logout-overlay {
-        position: fixed;
-        top: 0;
-        left: 0;
-        width: 100%;
-        height: 100%;
-        background: rgba(46, 77, 61, 0.95);
-        display: flex;
-        justify-content: center;
-        align-items: center;
-        z-index: 10000;
-        backdrop-filter: blur(5px);
-        font-family: 'Georgia', serif;
-      }
-      
-      .logout-content {
-        background: linear-gradient(135deg, #4a7a5b, #5c8a70);
-        padding: 40px;
-        border-radius: 20px;
-        text-align: center;
-        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
-        color: #f0ead2;
-        max-width: 400px;
-        width: 90%;
-      }
-      
-      .logout-spinner {
-        width: 50px;
-        height: 50px;
-        border: 4px solid rgba(240, 234, 210, 0.3);
-        border-top: 4px solid #d4c9a1;
-        border-radius: 50%;
-        animation: logout-spin 1s linear infinite;
-        margin: 0 auto 20px;
-      }
-      
-      .logout-content h3 {
-        font-size: 1.8rem;
-        color: #d4c9a1;
-        margin-bottom: 15px;
-        text-transform: uppercase;
-        letter-spacing: 1px;
-      }
-      
-      .logout-content p {
-        font-size: 1.1rem;
-        color: #bba76d;
-        margin: 0;
-        font-style: italic;
-      }
-      
-      @keyframes logout-spin {
-        0% { transform: rotate(0deg); }
-        100% { transform: rotate(360deg); }
-      }
-    `;
-    
-    document.head.appendChild(style);
-    document.body.appendChild(overlay);
-    
-    // Detener cualquier timer que esté corriendo
-    detenerTimer();
-    
-    // Esperar un momento para mostrar la animación
-    await new Promise(resolve => setTimeout(resolve, 1000));
-    
-    // Realizar logout
-    await logout({ 
-      logoutParams: {
-        returnTo: window.location.origin 
-      }
-    });
-    
-  } catch (error) {
-    console.error('Error durante el logout:', error);
-    
-    // Limpiar overlay si existe
-    const overlay = document.querySelector('.logout-overlay');
-    if (overlay) {
-      document.body.removeChild(overlay);
-    }
-    
-    // Mostrar mensaje de error
-    alert('Hubo un problema cerrando la sesión. Inténtalo de nuevo.');
-    
-    // Fallback: redirigir manualmente
-    window.location.href = '/';
-  }
-}
+    console.log('Cargando estadísticas para usuario:', currentUserId.value)
+    const stats = await getUserGeneralStats(currentUserId.value)
 
-// Función alternativa más simple (si la anterior da problemas)
-function cerrarSesionSimple() {
-  const confirmar = confirm('¿Estás seguro de que quieres cerrar sesión?');
-  
-  if (confirmar) {
-    // Detener timers
-    detenerTimer();
-    
-    // Logout directo con manejo de URL
-    logout({ 
-      logoutParams: {
-        returnTo: `${window.location.protocol}//${window.location.host}`
-      }
-    });
-  }
-}
-
-function iniciarMemoryGame() {
-  vistaActual.value = 'memoria'
-  juegoTerminado.value = false
-  resetearEstadisticas()
-}
-
-function iniciarTriviaGame() {
-  vistaActual.value = 'trivia'
-  juegoTerminado.value = false
-  puntuacionFinal.value = null
-  mensajeScore.value = ''
-}
-
-function iniciarPuzzleGame() {
-  vistaActual.value = 'puzzle'
-  juegoTerminado.value = false
-  puntuacionFinal.value = null
-  mensajeScore.value = ''
-}
-
-function iniciarRaceGame() {
-  vistaActual.value = 'race'
-  juegoTerminado.value = false
-  puntuacionFinal.value = null
-  mensajeScore.value = ''
-}
-
-function iniciarGameGeneral() {
-  // Generic initialization for any game
-}
-
-function volverAJuegos() {
-  vistaActual.value = 'juegos'
-  detenerTimer()
-  juegoTerminado.value = false
-  puntuacionFinal.value = null
-  mensajeScore.value = ''
-}
-
-function proximamente() {
-  alert('¡Este juego estará disponible pronto!')
-}
-
-// Métodos de estadísticas
-function resetearEstadisticas() {
-  intentos.value = 0
-  tiempoInicio.value = 0
-  tiempoActual.value = 0
-  detenerTimer()
-}
-
-function iniciarTimer() {
-  if (tiempoInicio.value === 0) {
-    tiempoInicio.value = Date.now()
-    tiempoActual.value = Date.now()
-    
-    intervalTimer.value = setInterval(() => {
-      tiempoActual.value = Date.now()
-    }, 1000)
-  }
-}
-
-function detenerTimer() {
-  if (intervalTimer.value) {
-    clearInterval(intervalTimer.value)
-    intervalTimer.value = null
-  }
-}
-
-function incrementarIntentos() {
-  intentos.value++
-  iniciarTimer() // Inicia el timer en el primer movimiento
-}
-
-async function onGameFinished(data) {
-  const { timeRemaining, attempts } = data
-
-  // Calcular puntuación
-  const score = calculateScore(timeRemaining, attempts)
-  puntuacionFinal.value = score
-  mensajeScore.value = getScoreMessage(score)
-
-  // Intentar guardar la puntuación
-  guardandoPuntaje.value = true
-  try {
-    // Obtener token de Auth0
-    const token = await getAccessTokenSilently({
-      authorizationParams: { audience: import.meta.env.VITE_AUTH0_AUDIENCE }
-    })
-
-    console.log('✅ Token obtained from Auth0:', token.substring(0, 20) + '...')
-
-    await saveMemoryGameScore({
-      score: score,
-      timeRemaining: timeRemaining,
-      attempts: attempts,
-      completed: true
-    }, token)
-
-    // Record game score for user stats
-    const result = await recordGameScore({
-      gameName: 'Memoria de Dinosaurios',
-      gameType: 'memory',
-      score: score,
-      result: 'win', // Memory game always counts as win if completed
-      metadata: {
-        attempts: attempts,
-        timeRemaining: timeRemaining
-      }
-    })
-
-    // Show notification with points gained
-    if (result.success) {
-      showNotification('win', 'Memoria de Dinosaurios', score, result.pointsGained)
+    if (stats) {
+      totalPoints.value = stats.averageScoreOverall || 0
+      averageScore.value = stats.averageScoreOverall || 0
+      totalGames.value = stats.totalGamesPlayed || 0
+      totalStats.value = stats // Guardar stats completas para verificar logros
+      console.log('Estadísticas cargadas:', stats)
     }
   } catch (error) {
-    console.error('Error saving score:', error)
-    // El juego aún se marca como terminado incluso si falla el guardado
-  } finally {
-    guardandoPuntaje.value = false
+    console.error('Error loading stats:', error)
   }
-
-  juegoTerminado.value = true
-  detenerTimer()
 }
 
-function onGameTimeout() {
-  // No se otorgan puntos por timeout
-  puntuacionFinal.value = 0
-  mensajeScore.value = '❌ Se acabó el tiempo. ¡Intenta de nuevo!'
-  juegoTerminado.value = true
-  detenerTimer()
-}
-
-// Trivia Game Handlers
-async function onTriviaFinished(data) {
-  const { score, correctAnswers, totalQuestions } = data
-
-  triviaStats.value = { correctAnswers, totalQuestions }
-  puntuacionFinal.value = score
-  mensajeScore.value = getTriviaMessage(score, correctAnswers)
-
-  // Determine if win/loss based on correct answers
-  const isWin = correctAnswers >= (totalQuestions / 2) // 50% correct = win
-  const result = isWin ? 'win' : 'loss'
-
-  guardandoPuntaje.value = true
+async function loadLeaderboard() {
   try {
-    await saveTriviaScore({
-      score: score,
-      correctAnswers: correctAnswers,
-      totalQuestions: totalQuestions,
-      avgResponseTime: 7.5,
-      maxConsecutive: 0
+    console.log('Cargando leaderboard de memoria...')
+    const leaderboardData = await getGameLeaderboard('memory', 'all', 10)
+    leaderboard.value = leaderboardData || []
+    console.log('Leaderboard cargado:', leaderboard.value)
+  } catch (error) {
+    console.error('Error loading leaderboard:', error)
+  }
+}
+
+function selectGame(game) {
+  selectedGame.value = game
+  console.log('Juego seleccionado:', game)
+}
+
+async function backToSelection() {
+  selectedGame.value = null
+  // Esperar un poco para que Firebase guarde completamente
+  await new Promise(resolve => setTimeout(resolve, 1000))
+  // Recargar estadísticas cuando vuelve
+  await loadUserStats()
+  await loadLeaderboard()
+  console.log('Estadísticas recargadas después del juego')
+}
+
+async function onGameFinished(scoreData) {
+  try {
+    console.log('🎮 Juego terminado. Datos:', scoreData)
+
+    // Determinar nombre del juego basado en el nombre del componente
+    let gameName = 'memory' // Por defecto
+    if (selectedGame.value === 'trivia') gameName = 'trivia'
+    else if (selectedGame.value === 'puzzle') gameName = 'puzzle'
+    else if (selectedGame.value === 'runner') gameName = 'runner'
+
+    // Guardar en Firebase Firestore
+    const scoreToSave = scoreData.score || scoreData.maxScore || 0
+    console.log('💾 Guardando puntuación:', {
+      userId: currentUserId.value,
+      gameName: gameName,
+      score: scoreToSave,
+      timeRemaining: scoreData.timeRemaining,
+      attempts: scoreData.attempts
     })
 
-    // Record game score for user stats
-    const statsResult = await recordGameScore({
-      gameName: 'Trivia Jurásica',
-      gameType: 'trivia',
-      score: score,
-      result: result,
-      metadata: {
-        correctAnswers: correctAnswers,
-        totalQuestions: totalQuestions
-      }
-    })
+    try {
+      await saveGameScore(currentUserId.value, gameName, {
+        score: scoreToSave,
+        timeRemaining: scoreData.timeRemaining || 0,
+        attempts: scoreData.attempts || scoreData.level || 1,
+        accuracy: scoreData.accuracy || null,
+        distance: scoreData.distance || null,
+        obstaclesAvoided: scoreData.obstaclesAvoided || null,
+        completed: true
+      })
 
-    // Show notification with points gained or lost
-    if (statsResult.success) {
-      showNotification(
-        result,
-        'Trivia Jurásica',
-        score,
-        statsResult.pointsGained
+      console.log('✅ Puntuación guardada en Firebase para ' + gameName)
+    } catch (firebaseError) {
+      console.error('⚠️ Error al guardar en Firestore:', firebaseError.message)
+      // Continuar aunque falle Firestore, el juego ya se completó
+    }
+
+    // Esperar un poco para asegurar que Firestore guardó
+    console.log('⏳ Esperando a que Firestore guarde completamente...')
+    await new Promise(resolve => setTimeout(resolve, 500))
+
+    // Actualizar las estadísticas en tiempo real
+    console.log('🔄 Actualizando estadísticas en tiempo real...')
+    await loadUserStats()
+    await loadLeaderboard()
+
+    // Verificar y desbloquear logros
+    console.log('🏆 Verificando logros...')
+    try {
+      const newAchievements = await checkAndUnlockAchievements(
+        currentUserId.value,
+        totalStats.value.gameStats || {},
+        totalStats.value
       )
-    }
-  } catch (error) {
-    console.error('Error saving trivia score:', error)
-  } finally {
-    guardandoPuntaje.value = false
-  }
 
-  juegoTerminado.value = true
-}
-
-function reiniciarJuegoTrivia() {
-  juegoTerminado.value = false
-  puntuacionFinal.value = null
-  mensajeScore.value = ''
-  iniciarTriviaGame()
-}
-
-// Puzzle Game Handlers
-async function onPuzzleFinished(data) {
-  const { score, movements, difficulty, time, usedHint } = data
-
-  puzzleStats.value = { movements, time }
-  puntuacionFinal.value = score
-  mensajeScore.value = getPuzzleMessage(score, difficulty)
-
-  // Puzzle is always a win if completed
-  // But we can grade based on movements/difficulty
-  const isWin = true
-  const result = isWin ? 'win' : 'loss'
-
-  guardandoPuntaje.value = true
-  try {
-    await savePuzzleScore({
-      score: score,
-      movements: movements,
-      difficulty: difficulty,
-      time: time,
-      usedHint: usedHint
-    })
-
-    // Record game score for user stats
-    const statsResult = await recordGameScore({
-      gameName: 'Rompecabezas Dino',
-      gameType: 'puzzle',
-      score: score,
-      result: result,
-      metadata: {
-        movements: movements,
-        difficulty: difficulty,
-        time: time,
-        usedHint: usedHint
+      if (newAchievements.length > 0) {
+        console.log(`🎉 ¡${newAchievements.length} logro(s) desbloqueado(s)!`, newAchievements)
+        // Aquí puedes mostrar notificación de logros si tienes acceso a componente
       }
-    })
-
-    // Show notification with points gained
-    if (statsResult.success) {
-      showNotification(
-        result,
-        'Rompecabezas Dino',
-        score,
-        statsResult.pointsGained
-      )
+    } catch (achievementError) {
+      console.warn('⚠️ Error verificando logros:', achievementError.message)
     }
+
+    // Volver a selección de juegos después de 2 segundos
+    console.log('⏳ Volviendo al menú de selección en 2 segundos...')
+    await new Promise(resolve => setTimeout(resolve, 1500))
+
+    selectedGame.value = null
+
   } catch (error) {
-    console.error('Error saving puzzle score:', error)
-  } finally {
-    guardandoPuntaje.value = false
-  }
-
-  juegoTerminado.value = true
-}
-
-function reiniciarJuegoPuzzle() {
-  juegoTerminado.value = false
-  puntuacionFinal.value = null
-  mensajeScore.value = ''
-  iniciarPuzzleGame()
-}
-
-// Race Game Handlers
-async function onRaceFinished(data) {
-  const { score, position, time, clickCount, winner, competitorCount } = data
-
-  raceStats.value = { winner, position, clickCount }
-  puntuacionFinal.value = score
-  mensajeScore.value = getRaceMessage(winner, score)
-
-  // Determine win/loss based on winner flag
-  const result = winner ? 'win' : 'loss'
-
-  guardandoPuntaje.value = true
-  try {
-    await saveRaceScore({
-      score: score,
-      position: position,
-      time: time,
-      clickCount: clickCount,
-      competitorCount: competitorCount,
-      winner: winner
-    })
-
-    // Record game score for user stats
-    const statsResult = await recordGameScore({
-      gameName: 'Carrera Dino',
-      gameType: 'race',
-      score: score,
-      result: result,
-      metadata: {
-        position: position,
-        time: time,
-        clickCount: clickCount,
-        competitorCount: competitorCount
-      }
-    })
-
-    // Show notification with points gained or lost
-    if (statsResult.success) {
-      showNotification(
-        result,
-        'Carrera Dino',
-        score,
-        statsResult.pointsGained
-      )
-    }
-  } catch (error) {
-    console.error('Error saving race score:', error)
-  } finally {
-    guardandoPuntaje.value = false
-  }
-
-  juegoTerminado.value = true
-}
-
-function reiniciarJuegoRace() {
-  juegoTerminado.value = false
-  puntuacionFinal.value = null
-  mensajeScore.value = ''
-  iniciarRaceGame()
-}
-
-// Utility function for memory game
-function reiniciarJuego() {
-  juegoTerminado.value = false
-  puntuacionFinal.value = null
-  mensajeScore.value = ''
-  resetearEstadisticas()
-
-  // Reiniciar el componente MemoryGame
-  if (memoryGameRef.value && memoryGameRef.value.reiniciarJuego) {
-    memoryGameRef.value.reiniciarJuego()
+    console.error('❌ Error guardando puntuación:', error)
+    // No mostrar alert, solo continuar
+    selectedGame.value = null
+    await loadUserStats()
+    await loadLeaderboard()
   }
 }
 
-function formatTime(seconds) {
-  const mins = Math.floor(seconds / 60)
-  const secs = seconds % 60
-  return `${mins}:${secs < 10 ? '0' : ''}${secs}`
+function goToProfile() {
+  router.push('/perfil')
 }
 
-// Notification handlers
-function showNotification(type, gameName, score, points) {
-  notificationType.value = type
-  notificationData.value = {
-    gameName: gameName,
-    score: score,
-    points: points,
-    message: ''
-  }
-  notificationVisible.value = true
+async function logout() {
+  await auth0Logout({ logoutParams: { returnTo: window.location.origin } })
 }
-
-function handleNotificationRetry() {
-  notificationVisible.value = false
-  // Restart the current game based on vistaActual
-  switch (vistaActual.value) {
-    case 'memoria':
-      reiniciarJuego()
-      break
-    case 'trivia':
-      reiniciarJuegoTrivia()
-      break
-    case 'puzzle':
-      reiniciarJuegoPuzzle()
-      break
-    case 'race':
-      reiniciarJuegoRace()
-      break
-  }
-}
-
-function handleNotificationMenu() {
-  notificationVisible.value = false
-  volverAJuegos()
-}
-
-function openProfileView() {
-  showProfile.value = true
-}
-
-// Lifecycle hooks
-onMounted(() => {
-  // Load user stats when component mounts
-  loadUserStats()
-})
-
-onUnmounted(() => {
-  detenerTimer()
-})
 </script>
 
 <style scoped>
-.juegos-container {
-  background-color: #2e4d3d;
-  color: #f0ead2;
-  padding: 1rem;
-  font-family: 'Georgia', serif;
-  text-align: center;
-  width: 100%;
-  max-width: none;
+* {
   margin: 0;
-  min-height: 100vh;
+  padding: 0;
   box-sizing: border-box;
 }
 
-.botones-superiores {
+.juegos-container {
+  min-height: 100vh;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
   display: flex;
-  justify-content: flex-end;
-  margin-bottom: 10px;
-  gap: 10px;
+  flex-direction: column;
+  font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+}
+
+/* Header */
+.juegos-header {
+  background: rgba(0, 0, 0, 0.3);
+  backdrop-filter: blur(10px);
+  padding: 1rem;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.2);
+  position: sticky;
+  top: 0;
+  z-index: 100;
+}
+
+.header-content {
+  max-width: 1200px;
+  margin: 0 auto;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
   flex-wrap: wrap;
+  gap: 1rem;
+  padding: 0 1rem;
 }
 
-button {
-  background-color: #4a7a5b;
-  color: #f0ead2;
-  padding: 8px 16px;
-  border: none;
-  border-radius: 8px;
-  font-size: 0.9rem;
-  cursor: pointer;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
-  transition: background-color 0.3s;
-  white-space: nowrap;
+.juegos-header h1 {
+  color: white;
+  font-size: clamp(1.3rem, 4vw, 1.8rem);
 }
 
-button:hover {
-  background-color: #5b8e6b;
+.user-info {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  color: white;
 }
 
 .btn-profile {
-  background: linear-gradient(135deg, #4ade80, #22c55e);
-  color: #172c10;
-  font-weight: 600;
+  background: #667eea;
+  color: white;
+  border: none;
+  padding: 0.5rem 1rem;
+  border-radius: 25px;
+  cursor: pointer;
+  font-weight: bold;
+  transition: all 0.3s ease;
 }
 
 .btn-profile:hover {
-  background: linear-gradient(135deg, #22c55e, #16a34a);
-  box-shadow: 0 4px 12px rgba(74, 222, 128, 0.4);
+  background: #764ba2;
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
 }
 
-/* Estilos de la vista principal */
-.vista-juegos {
-  max-width: 1000px;
+.btn-logout {
+  background: #ff6b6b;
+  color: white;
+  border: none;
+  padding: 0.5rem 1rem;
+  border-radius: 25px;
+  cursor: pointer;
+  font-weight: bold;
+  transition: all 0.3s ease;
+}
+
+.btn-logout:hover {
+  background: #ff5252;
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(255, 107, 107, 0.4);
+}
+
+/* Main Content */
+.juegos-main {
+  flex: 1;
+  max-width: 1200px;
+  width: 100%;
   margin: 0 auto;
-  padding: 0 1rem;
+  padding: 2rem 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 2rem;
+}
+
+/* Stats Section */
+.stats-section {
   width: 100%;
-  box-sizing: border-box;
 }
 
-.titulo-principal {
-  font-size: 3rem;
-  color: #d4c9a1;
-  margin-bottom: 10px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 3px;
-  text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.3);
-  word-wrap: break-word;
+.stats-card {
+  background: white;
+  border-radius: 12px;
+  padding: 1.5rem;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.15);
 }
 
-.titulo-principal i {
-  margin-right: 15px;
-  color: #4a7a5b;
+.stats-card h3 {
+  color: #333;
+  margin-bottom: 1rem;
+  font-size: 1.3rem;
 }
 
-.subtitulo {
-  font-size: 1.2rem;
-  color: #bba76d;
-  margin-bottom: 40px;
-  font-style: italic;
-}
-
-.juegos-grid {
+.stats-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-  gap: 20px;
-  margin-top: 16px;
-  width: 100%;
-  max-width: 800px;
-  margin-left: auto;
-  margin-right: auto;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 1rem;
 }
 
-.juego-item {
-  background: linear-gradient(135deg, #4a7a5b, #5c8a70);
-  color: #f0ead2;
-  padding: 30px 20px;
-  border-radius: 15px;
+.stat {
   display: flex;
   flex-direction: column;
   align-items: center;
-  text-align: center;
-  font-family: 'Raleway', sans-serif;
-  cursor: pointer;
-  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.2);
-  transition: transform 0.2s, box-shadow 0.3s;
-  position: relative;
-  overflow: hidden;
-  min-height: 150px;
-  width: 100%;
-  box-sizing: border-box;
-}
-
-.juego-item i {
-  font-size: 2.5rem;
-  margin-bottom: 15px;
-  color: #d4c9a1;
-}
-
-.juego-item span {
-  font-size: 1.3rem;
-  font-weight: bold;
-  margin-bottom: 8px;
-  word-wrap: break-word;
-}
-
-.juego-item small {
-  font-size: 0.9rem;
-  color: #bba76d;
-  font-style: italic;
-}
-
-.juego-item:before {
-  content: '';
-  position: absolute;
-  top: -50%;
-  left: -50%;
-  width: 200%;
-  height: 200%;
-  background: rgba(255, 255, 255, 0.1);
-  transform: rotate(45deg);
-  transition: all 0.5s ease;
-}
-
-.juego-item:hover:before {
-  top: -70%;
-  left: -70%;
-  background: rgba(255, 255, 255, 0.2);
-}
-
-.juego-item:hover {
-  transform: scale(1.05);
-  box-shadow: 0 8px 16px rgba(0, 0, 0, 0.3);
-}
-
-/* Estilos del wrapper genérico para juegos */
-.game-wrapper,
-.memory-game-wrapper {
-  position: relative;
-  max-width: 800px;
-  margin: 0 auto;
-  padding: 0 1rem;
-  width: 100%;
-  box-sizing: border-box;
-}
-
-.game-header {
-  margin-bottom: 20px;
-}
-
-.game-header h2 {
-  font-size: 2.5rem;
-  color: #d4c9a1;
-  margin-bottom: 20px;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 2px;
-  word-wrap: break-word;
-}
-
-.game-stats {
-  display: flex;
-  justify-content: center;
-  gap: 30px;
-  margin-bottom: 20px;
-  flex-wrap: wrap;
-}
-
-.stat-item {
-  background-color: #3c6652;
-  padding: 10px 20px;
-  border-radius: 10px;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
-  white-space: nowrap;
-  min-width: fit-content;
-}
-
-.stat-item i {
-  color: #d4c9a1;
-}
-
-/* Overlay de victoria */
-.game-over-overlay {
-  position: fixed;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  background: rgba(46, 77, 61, 0.95);
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  z-index: 1000;
-  backdrop-filter: blur(5px);
   padding: 1rem;
-  box-sizing: border-box;
+  background: #f8f9fa;
+  border-radius: 8px;
+  border-left: 4px solid #667eea;
 }
 
-.game-over-content {
-  background: linear-gradient(135deg, #4a7a5b, #5c8a70);
-  padding: 40px;
-  border-radius: 20px;
-  text-align: center;
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
-  max-width: 400px;
-  width: 100%;
-  box-sizing: border-box;
+.stat .label {
+  font-size: 0.85rem;
+  color: #666;
+  margin-bottom: 0.5rem;
 }
 
-.game-over-content h3 {
-  font-size: 2.5rem;
-  color: #d4c9a1;
-  margin-bottom: 20px;
-  text-transform: uppercase;
-  letter-spacing: 2px;
-  word-wrap: break-word;
-}
-
-.game-over-content p {
-  font-size: 1.2rem;
-  margin-bottom: 15px;
-  color: #f0ead2;
-}
-
-/* Score Section Styles */
-.score-section {
-  margin: 25px 0;
-  padding: 20px;
-  background: rgba(74, 222, 128, 0.1);
-  border-radius: 15px;
-  border: 2px solid #4ade80;
-}
-
-.score-badge {
-  background: linear-gradient(135deg, #4ade80, #22c55e);
-  border-radius: 15px;
-  padding: 20px;
-  margin-bottom: 15px;
-  box-shadow: 0 8px 20px rgba(74, 222, 128, 0.3);
-}
-
-.score-number {
-  font-size: 3.5rem;
-  font-weight: 800;
-  color: #fff;
-  text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.3);
-  margin-bottom: 5px;
-}
-
-.score-label {
-  font-size: 1rem;
-  color: rgba(255, 255, 255, 0.9);
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 1px;
-}
-
-.score-message {
-  font-size: 1.3rem;
-  color: #fbbf24;
-  font-weight: 600;
-  margin: 0;
-  text-align: center;
-}
-
-.game-stats-summary {
-  margin: 20px 0;
-  padding: 15px;
-  background: rgba(0, 0, 0, 0.2);
-  border-radius: 10px;
-}
-
-.game-stats-summary p {
-  margin: 8px 0;
-  font-size: 1.1rem;
-  color: #c8e6c9;
-}
-
-.saving-indicator {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  margin: 15px 0;
-  font-size: 1rem;
-  color: #4ade80;
-}
-
-.saving-indicator i {
-  animation: spin 1s linear infinite;
-}
-
-@keyframes spin {
-  from {
-    transform: rotate(0deg);
-  }
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-.victory-buttons {
-  display: flex;
-  gap: 15px;
-  justify-content: center;
-  margin-top: 25px;
-  flex-wrap: wrap;
-}
-
-.btn-reiniciar, .btn-volver {
-  background-color: #d4c9a1;
-  color: #2e4d3d;
-  padding: 12px 20px;
-  border: none;
-  border-radius: 10px;
-  font-size: 1rem;
+.stat .value {
+  font-size: 1.5rem;
   font-weight: bold;
+  color: #667eea;
+}
+
+/* Game Selection */
+.game-selection {
+  width: 100%;
+}
+
+.game-selection h2 {
+  color: white;
+  font-size: clamp(1.5rem, 5vw, 2.2rem);
+  text-align: center;
+  margin-bottom: 2rem;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+}
+
+.games-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(clamp(150px, 25vw, 250px), 1fr));
+  gap: clamp(1rem, 3vw, 2rem);
+  width: 100%;
+}
+
+.game-card {
+  background: rgba(255, 255, 255, 0.95);
+  border-radius: 16px;
+  padding: clamp(1.5rem, 3vw, 2rem);
   cursor: pointer;
-  transition: all 0.3s;
+  transition: all 0.3s ease;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.15);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1rem;
+  text-align: center;
+}
+
+.game-card:hover {
+  transform: translateY(-8px);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.25);
+}
+
+.game-card:active {
+  transform: translateY(-4px);
+}
+
+.game-icon {
+  font-size: clamp(2.5rem, 8vw, 4rem);
+  display: block;
+}
+
+.game-card h3 {
+  color: #333;
+  font-size: clamp(1.1rem, 3vw, 1.4rem);
+  margin: 0;
+  font-weight: 600;
+}
+
+.game-card p {
+  color: #666;
+  font-size: clamp(0.8rem, 2vw, 0.95rem);
+  margin: 0;
+  line-height: 1.4;
+}
+
+.difficulty {
+  display: inline-block;
+  padding: clamp(0.35rem, 1vw, 0.5rem) clamp(0.75rem, 2vw, 1rem);
+  background: linear-gradient(135deg, #667eea, #764ba2);
+  color: white;
+  border-radius: 20px;
+  font-size: clamp(0.75rem, 2vw, 0.9rem);
+  font-weight: 600;
+}
+
+/* Game View */
+.game-view {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.btn-back {
+  align-self: flex-start;
+  padding: clamp(0.6rem, 2vw, 0.8rem) clamp(1rem, 2vw, 1.5rem);
+  background: rgba(255, 255, 255, 0.2);
+  border: 2px solid white;
+  color: white;
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: clamp(0.85rem, 2vw, 1rem);
+  font-weight: 600;
+  transition: all 0.3s ease;
   display: flex;
   align-items: center;
-  gap: 8px;
-  white-space: nowrap;
-  flex: 1 1 auto;
-  min-width: 140px;
-  justify-content: center;
+  gap: 0.5rem;
 }
 
-.btn-reiniciar:hover, .btn-volver:hover {
-  background-color: #bba76d;
-  transform: scale(1.05);
+.btn-back:hover {
+  background: rgba(255, 255, 255, 0.3);
+  transform: translateX(-4px);
 }
 
-.btn-volver {
-  background-color: #3c6652;
-  color: #f0ead2;
+/* Game Section */
+.game-section {
+  width: 100%;
 }
 
-.btn-volver:hover {
-  background-color: #4a7a5b;
+/* Leaderboard Section */
+.leaderboard-section {
+  width: 100%;
 }
 
-.btn-reiniciar:disabled, .btn-volver:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
+.leaderboard-section h2 {
+  color: white;
+  margin-bottom: 1rem;
 }
 
-.btn-reiniciar:disabled:hover, .btn-volver:disabled:hover {
-  transform: none;
-  background-color: inherit;
+.leaderboard-container {
+  background: white;
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.15);
 }
 
-/* Estilos para ocultar elementos del componente original */
-.memory-game-wrapper :deep(.memory-game) {
-  background-color: transparent;
-  padding: 0;
-  height: auto;
-  min-height: auto;
+.leaderboard-table {
+  width: 100%;
+  border-collapse: collapse;
 }
 
-.memory-game-wrapper :deep(.memory-game h2) {
-  display: none;
+.leaderboard-table thead {
+  background: #667eea;
+  color: white;
 }
 
-.memory-game-wrapper :deep(.game-over) {
-  display: none;
+.leaderboard-table th {
+  padding: 1rem;
+  text-align: left;
+  font-weight: 600;
 }
 
-/* Responsive Design Mejorado */
+.leaderboard-table td {
+  padding: 0.75rem 1rem;
+  border-bottom: 1px solid #eee;
+}
+
+.leaderboard-table tbody tr {
+  transition: background-color 0.3s ease;
+}
+
+.leaderboard-table tbody tr:hover {
+  background-color: #f8f9fa;
+}
+
+.leaderboard-table tbody tr.is-current-user {
+  background-color: #e8eaf6;
+  font-weight: bold;
+}
+
+/* Responsive Design */
 @media (max-width: 1024px) {
-  .juegos-container {
-    padding: 1rem 0.5rem;
+  .juegos-header h1 {
+    font-size: clamp(1.2rem, 3.5vw, 1.6rem);
   }
-  
-  .vista-juegos {
-    padding: 0 0.5rem;
+
+  .header-content {
+    flex-wrap: wrap;
+    gap: 1rem;
   }
-  
-  .memory-game-wrapper {
-    padding: 0 0.5rem;
+
+  .juegos-main {
+    padding: 1.5rem 1rem;
+    gap: 1.5rem;
+  }
+
+  .stats-grid {
+    grid-template-columns: repeat(auto-fit, minmax(100px, 1fr));
+  }
+
+  .leaderboard-table {
+    font-size: 0.95rem;
+  }
+
+  .leaderboard-table th,
+  .leaderboard-table td {
+    padding: 0.75rem;
   }
 }
 
 @media (max-width: 768px) {
-  .juegos-container {
-    padding: 0.5rem 0.25rem;
+  .juegos-header h1 {
+    font-size: clamp(1rem, 3vw, 1.3rem);
   }
-  
-  .botones-superiores {
-    justify-content: center;
-    gap: 8px;
-  }
-  
-  .titulo-principal {
-    font-size: 2.2rem;
-    letter-spacing: 1px;
-    margin-bottom: 8px;
-  }
-  
-  .titulo-principal i {
-    margin-right: 10px;
-  }
-  
-  .subtitulo {
-    font-size: 1.1rem;
-    margin-bottom: 30px;
-  }
-  
-  .juegos-grid {
-    grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
-    gap: 15px;
-    margin-top: 12px;
-  }
-  
-  .juego-item {
-    padding: 25px 15px;
-    min-height: 130px;
-  }
-  
-  .juego-item i {
-    font-size: 2.2rem;
-    margin-bottom: 12px;
-  }
-  
-  .juego-item span {
-    font-size: 1.2rem;
-  }
-  
-  .game-header h2 {
-    font-size: 2rem;
-    letter-spacing: 1px;
-    margin-bottom: 15px;
-  }
-  
-  .game-stats {
+
+  .header-content {
     flex-direction: column;
-    align-items: center;
-    gap: 15px;
+    align-items: flex-start;
   }
-  
-  .stat-item {
-    padding: 8px 16px;
-  }
-  
-  .victory-buttons {
-    flex-direction: column;
-    gap: 12px;
-  }
-  
-  .btn-reiniciar, .btn-volver {
+
+  .user-info {
     width: 100%;
-    min-width: auto;
+    justify-content: space-between;
   }
-  
-  .game-over-content {
-    padding: 30px 20px;
-    margin: 0 1rem;
+
+  .juegos-main {
+    padding: 1rem;
+    gap: 1.5rem;
   }
-  
-  .game-over-content h3 {
-    font-size: 2rem;
-    letter-spacing: 1px;
+
+  .games-grid {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 1rem;
   }
-  
-  .game-over-content p {
-    font-size: 1.1rem;
+
+  .game-card {
+    padding: 1.25rem;
+  }
+
+  .game-card h3 {
+    font-size: 1rem;
+  }
+
+  .game-card p {
+    font-size: 0.85rem;
+  }
+
+  .stats-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .leaderboard-table {
+    font-size: 0.9rem;
+  }
+
+  .leaderboard-table th,
+  .leaderboard-table td {
+    padding: 0.5rem;
   }
 }
 
 @media (max-width: 480px) {
-  .juegos-container {
-    padding: 0.5rem 0.125rem;
+  .juegos-header h1 {
+    font-size: clamp(0.85rem, 2.5vw, 1rem);
   }
-  
-  button {
-    padding: 6px 12px;
-    font-size: 0.8rem;
+
+  .juegos-main {
+    padding: 0.5rem;
+    gap: 1rem;
   }
-  
-  .titulo-principal {
-    font-size: 1.8rem;
-    letter-spacing: 0.5px;
-    margin-bottom: 6px;
-  }
-  
-  .titulo-principal i {
-    margin-right: 8px;
-  }
-  
-  .subtitulo {
-    font-size: 1rem;
-    margin-bottom: 25px;
-  }
-  
-  .juegos-grid {
+
+  .games-grid {
     grid-template-columns: 1fr;
-    gap: 12px;
-    margin-top: 10px;
+    gap: 0.75rem;
   }
-  
-  .juego-item {
-    font-size: 0.9rem;
-    padding: 20px 12px;
-    min-height: 120px;
+
+  .game-card {
+    padding: 1rem;
   }
-  
-  .juego-item i {
-    font-size: 2rem;
-    margin-bottom: 10px;
+
+  .game-card h3 {
+    font-size: 0.95rem;
   }
-  
-  .juego-item span {
-    font-size: 1.1rem;
-    margin-bottom: 6px;
-  }
-  
-  .juego-item small {
+
+  .game-card p {
     font-size: 0.8rem;
   }
-  
-  .game-header h2 {
-    font-size: 1.6rem;
-    margin-bottom: 12px;
+
+  .game-icon {
+    font-size: 2rem;
   }
-  
-  .stat-item {
-    padding: 6px 12px;
-    font-size: 0.9rem;
+
+  .difficulty {
+    font-size: 0.7rem;
+    padding: 0.3rem 0.6rem;
   }
-  
-  .game-over-content {
-    padding: 25px 15px;
-    margin: 0 0.5rem;
+
+  .stats-card {
+    padding: 1rem;
   }
-  
-  .game-over-content h3 {
-    font-size: 1.6rem;
-    margin-bottom: 15px;
+
+  .stat {
+    padding: 0.75rem;
   }
-  
-  .game-over-content p {
-    font-size: 1rem;
-    margin-bottom: 12px;
+
+  .stat .label {
+    font-size: clamp(0.7rem, 2vw, 0.85rem);
   }
-  
-  .btn-reiniciar, .btn-volver {
-    padding: 10px 16px;
-    font-size: 0.9rem;
+
+  .stat .value {
+    font-size: clamp(1rem, 3vw, 1.2rem);
+  }
+
+  .leaderboard-table {
+    font-size: 0.8rem;
+  }
+
+  .leaderboard-table th,
+  .leaderboard-table td {
+    padding: 0.4rem;
   }
 }
 
 @media (max-width: 320px) {
-  .titulo-principal {
+  .juegos-container {
+    padding: 0;
+  }
+
+  .juegos-header {
+    padding: 0.75rem;
+  }
+
+  .juegos-header h1 {
+    font-size: clamp(0.75rem, 2vw, 0.9rem);
+  }
+
+  .header-content {
+    padding: 0;
+    gap: 0.5rem;
+  }
+
+  .user-info {
+    font-size: clamp(0.75rem, 2vw, 0.85rem);
+    gap: 0.5rem;
+  }
+
+  .btn-logout {
+    padding: 0.35rem 0.75rem;
+    font-size: clamp(0.65rem, 1.5vw, 0.75rem);
+  }
+
+  .juegos-main {
+    padding: 0.5rem;
+    gap: 0.75rem;
+  }
+
+  .game-selection h2 {
+    font-size: 1.2rem;
+    margin-bottom: 1rem;
+  }
+
+  .games-grid {
+    grid-template-columns: 1fr;
+    gap: 0.5rem;
+  }
+
+  .game-card {
+    padding: 0.75rem;
+    gap: 0.5rem;
+  }
+
+  .game-card h3 {
+    font-size: 0.85rem;
+  }
+
+  .game-card p {
+    font-size: 0.7rem;
+    line-height: 1.3;
+  }
+
+  .game-icon {
     font-size: 1.5rem;
   }
-  
-  .titulo-principal i {
-    margin-right: 6px;
-  }
-  
-  .subtitulo {
-    font-size: 0.9rem;
-  }
-  
-  .juego-item {
-    padding: 18px 10px;
-    min-height: 110px;
-  }
-  
-  .juego-item i {
-    font-size: 1.8rem;
-  }
-  
-  .juego-item span {
-    font-size: 1rem;
-  }
-  
-  .game-header h2 {
-    font-size: 1.4rem;
-  }
-  
-  .game-over-content h3 {
-    font-size: 1.4rem;
-  }
-  
-  .btn-reiniciar, .btn-volver {
-    padding: 8px 12px;
-    font-size: 0.8rem;
-  }
-}
 
-/* Profile Overlay Styles */
-.profile-overlay {
-  position: fixed;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  background: rgba(0, 0, 0, 0.7);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 3000;
-  animation: fadeIn 0.3s ease-in;
-}
-
-.profile-container {
-  position: relative;
-  background: #2e4d3d;
-  border-radius: 20px;
-  max-width: 900px;
-  width: 90%;
-  max-height: 90vh;
-  overflow-y: auto;
-  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
-  animation: slideUp 0.3s ease-out;
-}
-
-.close-profile-btn {
-  position: absolute;
-  top: 20px;
-  right: 20px;
-  background: linear-gradient(135deg, #4ade80, #22c55e);
-  color: #172c10;
-  border: none;
-  width: 50px;
-  height: 50px;
-  border-radius: 50%;
-  font-size: 1.5rem;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: transform 0.3s ease, box-shadow 0.3s ease;
-  z-index: 3001;
-  box-shadow: 0 4px 12px rgba(74, 222, 128, 0.3);
-}
-
-.close-profile-btn:hover {
-  transform: scale(1.1);
-  box-shadow: 0 6px 16px rgba(74, 222, 128, 0.5);
-}
-
-@keyframes fadeIn {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
-}
-
-@keyframes slideUp {
-  from {
-    opacity: 0;
-    transform: translateY(50px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-@media (max-width: 768px) {
-  .profile-container {
-    width: 95%;
-    max-height: 95vh;
+  .difficulty {
+    font-size: 0.6rem;
+    padding: 0.25rem 0.5rem;
   }
 
-  .close-profile-btn {
-    width: 45px;
-    height: 45px;
-    font-size: 1.2rem;
+  .btn-back {
+    padding: 0.5rem 0.75rem;
+    font-size: 0.75rem;
+  }
+
+  .stats-card {
+    padding: 0.75rem;
+    border-radius: 8px;
+  }
+
+  .stats-card h3 {
+    font-size: clamp(0.9rem, 2.5vw, 1.1rem);
+    margin-bottom: 0.5rem;
+  }
+
+  .stats-grid {
+    gap: 0.5rem;
+  }
+
+  .stat {
+    padding: 0.5rem;
+    border-radius: 6px;
+  }
+
+  .stat .label {
+    font-size: clamp(0.6rem, 1.5vw, 0.7rem);
+  }
+
+  .stat .value {
+    font-size: clamp(0.85rem, 2.5vw, 1rem);
+  }
+
+  .leaderboard-section h2 {
+    font-size: clamp(1rem, 3vw, 1.3rem);
+  }
+
+  .leaderboard-container {
+    border-radius: 8px;
+    overflow: hidden;
+  }
+
+  .leaderboard-table {
+    font-size: 0.7rem;
+  }
+
+  .leaderboard-table th {
+    padding: 0.35rem 0.25rem;
+    font-size: clamp(0.6rem, 1.5vw, 0.75rem);
+  }
+
+  .leaderboard-table td {
+    padding: 0.3rem 0.25rem;
   }
 }
 </style>

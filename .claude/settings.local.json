@@ -12,7 +12,17 @@
       "Bash(find:*)",
       "Bash(wc:*)",
       "Bash(npm install)",
-      "Bash(npm run build:*)"
+      "Bash(npm run build:*)",
+      "Bash(npm run start)",
+      "Bash(netstat:*)",
+      "Bash(findstr:*)",
+      "Bash(taskkill /PID 6228 /F)",
+      "Bash(timeout 30 npm run start:*)",
+      "Bash(curl:*)",
+      "Bash(timeout 3 npm run dev:*)",
+      "Bash(npm install:*)",
+      "Bash(tasklist:*)",
+      "Bash(powershell -Command:*)"
     ],
     "deny": [],
     "ask": []

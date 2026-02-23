@@ -89,6 +89,7 @@ export async function getUserGameStats(
   game: 'memory' | 'trivia' | 'puzzle' | 'race'
 ): Promise<any> {
   try {
+    console.log(`📊 Getting game stats for ${game}`)
     const doc = await db
       .collection('users')
       .doc(userId)
@@ -97,9 +98,11 @@ export async function getUserGameStats(
       .get()
 
     if (doc.exists) {
+      console.log(`✅ Found existing stats for ${game}`)
       return doc.data()
     }
 
+    console.log(`🔍 No stats found for ${game}, calculating from scores...`)
     // Si no existe, calcular estadísticas
     const scores = await getUserGameScores(userId, game, 100)
 
@@ -266,12 +269,17 @@ export async function getUserGeneralStats(userId: string): Promise<any> {
       gameStats: {},
     }
 
+    // Obtener stats de todos los juegos en paralelo
+    const allGameStats = await Promise.all(
+      games.map(game => getUserGameStats(userId, game))
+    )
+
     let totalScore = 0
     let totalGames = 0
 
-    for (const game of games) {
-      const gameStats = await getUserGameStats(userId, game)
-      stats.gameStats[game] = gameStats
+    allGameStats.forEach((gameStats, index) => {
+      const gameName = games[index]
+      stats.gameStats[gameName] = gameStats
 
       totalScore += gameStats.bestScore || 0
       totalGames += gameStats.totalGames || 0
@@ -284,7 +292,7 @@ export async function getUserGeneralStats(userId: string): Promise<any> {
           (!stats.lastPlayedAt || gameStats.lastPlayedAt > stats.lastPlayedAt)) {
         stats.lastPlayedAt = gameStats.lastPlayedAt
       }
-    }
+    })
 
     stats.totalGamesPlayed = totalGames
     stats.averageScoreOverall = totalGames > 0 ? Math.round(totalScore / games.length) : 0

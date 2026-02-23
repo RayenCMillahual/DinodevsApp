@@ -1,611 +1,493 @@
 <template>
   <div class="trivia-game">
-    <!-- Loading State -->
-    <div v-if="gameState === 'loading'" class="loading-state">
-      <div class="spinner"></div>
-      <p>Generando preguntas increíbles...</p>
+    <!-- Game Header -->
+    <div class="trivia-header">
+      <div class="progress-bar">
+        <div class="progress-fill" :style="{ width: `${(currentQuestion / questions.length) * 100}%` }"></div>
+      </div>
+      <span class="question-counter">{{ currentQuestion }}/{{ questions.length }}</span>
     </div>
 
-    <!-- Playing State -->
-    <div v-if="gameState === 'playing'" class="trivia-container">
-      <!-- Progress and Timer -->
-      <div class="trivia-header">
-        <div class="progress-section">
-          <div class="progress-bar">
-            <div class="progress-fill" :style="{ width: progressPercentage + '%' }"></div>
-          </div>
-          <p class="question-counter">Pregunta {{ currentQuestionIndex + 1 }} de {{ totalQuestions }}</p>
+    <!-- Game Over Modal -->
+    <div v-if="gameOver" class="game-over-modal">
+      <div class="modal-content">
+        <div class="score-display">
+          <i class="fas fa-star"></i>
+          <span class="final-score">{{ score }}</span>
+          <span class="score-text">/ {{ questions.length * 10 }}</span>
         </div>
-
-        <div class="timer-section">
-          <div :class="['timer', { 'timer-critical': timeRemaining <= 5 }]">
-            <i class="fas fa-hourglass-end"></i>
-            <span>{{ formatTime(timeRemaining) }}</span>
-          </div>
-        </div>
+        <h2>¡Juego Terminado!</h2>
+        <p class="accuracy">Precisión: {{ accuracy }}%</p>
+        <button @click="restartGame" class="btn-restart">
+          <i class="fas fa-redo"></i> Jugar de Nuevo
+        </button>
       </div>
+    </div>
 
-      <!-- Question -->
+    <!-- Question Card -->
+    <div v-else class="question-container">
       <div class="question-card">
-        <h2 class="question-text">{{ currentQuestion.question }}</h2>
-        <p class="streak-info" v-if="consecutiveCorrect > 0">
-          <i class="fas fa-fire"></i> Racha: {{ consecutiveCorrect }}
-        </p>
+        <h2 class="question-text">{{ questions[currentQuestion - 1].question }}</h2>
+        <div class="answers-grid">
+          <button
+            v-for="(answer, index) in shuffledAnswers"
+            :key="index"
+            class="answer-btn"
+            :class="{
+              'selected': selectedAnswer === answer,
+              'correct': answered && answer === questions[currentQuestion - 1].correct,
+              'incorrect': answered && selectedAnswer === answer && answer !== questions[currentQuestion - 1].correct
+            }"
+            @click="selectAnswer(answer)"
+            :disabled="answered"
+          >
+            {{ answer }}
+          </button>
+        </div>
       </div>
 
-      <!-- Answer Options -->
-      <div class="options-container">
-        <button
-          v-for="(option, index) in currentQuestion.options"
-          :key="index"
-          @click="selectAnswer(index)"
-          :disabled="answered"
-          :class="[
-            'option-btn',
-            {
-              'correct': answered && index === currentQuestion.correctIndex,
-              'incorrect': answered && selectedAnswer === index && index !== currentQuestion.correctIndex,
-              'disabled': answered
-            }
-          ]"
-        >
-          <span class="option-letter">{{ String.fromCharCode(65 + index) }}</span>
-          <span class="option-text">{{ option }}</span>
-          <i
-            v-if="answered"
-            :class="[
-              'fas',
-              index === currentQuestion.correctIndex ? 'fa-check-circle' : 'fa-times-circle'
-            ]"
-          ></i>
-        </button>
-      </div>
+      <button
+        v-if="selectedAnswer && !answered"
+        @click="submitAnswer"
+        class="btn-submit"
+      >
+        Confirmar
+      </button>
 
-      <!-- Feedback -->
-      <div v-if="answered" class="feedback-section">
-        <p class="feedback-text" :class="selectedAnswer === currentQuestion.correctIndex ? 'correct' : 'incorrect'">
-          {{ selectedAnswer === currentQuestion.correctIndex ? '¡Correcto! 🎉' : '¡Incorrecto! 😞' }}
-        </p>
-        <button @click="nextQuestion" class="next-btn">
-          {{ currentQuestionIndex === totalQuestions - 1 ? 'Ver Resultados' : 'Siguiente Pregunta' }}
-        </button>
-      </div>
+      <button
+        v-if="answered && currentQuestion < questions.length"
+        @click="nextQuestion"
+        class="btn-next"
+      >
+        Siguiente <i class="fas fa-arrow-right"></i>
+      </button>
+
+      <button
+        v-if="answered && currentQuestion === questions.length"
+        @click="finishGame"
+        class="btn-finish"
+      >
+        Terminar <i class="fas fa-flag-checkered"></i>
+      </button>
     </div>
   </div>
 </template>
 
 <script setup>
-import { ref, computed, onMounted, onUnmounted } from 'vue'
-import dinosaurios from '@/data/dinosaurios.json'
+import { ref, computed } from 'vue'
 
-const emit = defineEmits(['game-started', 'answer-selected', 'game-finished', 'game-timeout'])
+const emit = defineEmits(['gameFinished'])
 
-// State
-const gameState = ref('loading') // loading, playing, finished
-const totalQuestions = 10
-const currentQuestionIndex = ref(0)
-const questions = ref([])
+const questions = [
+  {
+    question: '¿En qué período vivió el Triceratops?',
+    correct: 'Cretácico',
+    answers: ['Triásico', 'Jurásico', 'Cretácico', 'Pérmico']
+  },
+  {
+    question: '¿Cuál es el dinosaurio más grande?',
+    correct: 'Argentinosaurus',
+    answers: ['Tiranosaurio', 'Argentinosaurus', 'Brachiosaurus', 'Diplodocus']
+  },
+  {
+    question: '¿Hace cuánto tiempo se extinguieron los dinosaurios?',
+    correct: '66 millones de años',
+    answers: ['100 millones de años', '66 millones de años', '45 millones de años', '80 millones de años']
+  },
+  {
+    question: '¿Cuál dinosaurio era un carnívoro cazador?',
+    correct: 'Tiranosaurio Rex',
+    answers: ['Tiranosaurio Rex', 'Triceratops', 'Estegosaurio', 'Brachiosaurus']
+  },
+  {
+    question: '¿Qué significaba el nombre "Estegosaurio"?',
+    correct: 'Lagarto con techo',
+    answers: ['Lagarto rápido', 'Lagarto con techo', 'Lagarto voladero', 'Lagarto gigante']
+  }
+]
+
+const currentQuestion = ref(1)
 const selectedAnswer = ref(null)
 const answered = ref(false)
-const timeRemaining = ref(15)
-const questionTimer = ref(null)
-const correctAnswers = ref(0)
-const consecutiveCorrect = ref(0)
+const score = ref(0)
+const gameOver = ref(false)
+const answeredQuestions = ref([])
 
-// Computed
-const currentQuestion = computed(() => questions.value[currentQuestionIndex.value])
-const progressPercentage = computed(() => ((currentQuestionIndex.value) / totalQuestions) * 100)
+const shuffledAnswers = computed(() => {
+  const answers = [...questions[currentQuestion.value - 1].answers]
+  return answers.sort(() => Math.random() - 0.5)
+})
 
-// Methods
-function formatTime(seconds) {
-  return `${seconds < 10 ? '0' : ''}${seconds}s`
-}
+const accuracy = computed(() => {
+  if (answeredQuestions.value.length === 0) return 0
+  const correct = answeredQuestions.value.filter(q => q.correct).length
+  return Math.round((correct / answeredQuestions.value.length) * 100)
+})
 
-function generateQuestions() {
-  questions.value = []
-  const selectedDinos = shuffleArray([...dinosaurios]).slice(0, totalQuestions)
-
-  selectedDinos.forEach((dino) => {
-    const questionTypes = [
-      {
-        question: `¿Cuál es el nombre científico de ${dino.nombreComun}?`,
-        correctAnswer: dino.nombreCientifico,
-        type: 'scientific'
-      },
-      {
-        question: `¿En qué período vivió ${dino.nombreComun}?`,
-        correctAnswer: dino.periodo,
-        type: 'period'
-      },
-      {
-        question: `¿Qué tipo de alimentación tenía ${dino.nombreComun}?`,
-        correctAnswer: dino.tipoAlimentacion,
-        type: 'diet'
-      },
-      {
-        question: `¿Cuánto medía ${dino.nombreComun}?`,
-        correctAnswer: dino.tamano,
-        type: 'size'
-      }
-    ]
-
-    const selectedType = questionTypes[Math.floor(Math.random() * questionTypes.length)]
-    const correctAnswer = selectedType.correctAnswer
-    const correctIndex = Math.floor(Math.random() * 4)
-
-    // Generate incorrect options
-    const allDinos = dinosaurios.filter(d => d.nombreComun !== dino.nombreComun)
-    const incorrectOptions = []
-
-    for (let i = 0; i < 3; i++) {
-      const randomDino = allDinos[Math.floor(Math.random() * allDinos.length)]
-      let incorrectOption
-
-      switch (selectedType.type) {
-        case 'scientific':
-          incorrectOption = randomDino.nombreCientifico
-          break
-        case 'period':
-          incorrectOption = randomDino.periodo
-          break
-        case 'diet':
-          incorrectOption = randomDino.tipoAlimentacion
-          break
-        case 'size':
-          incorrectOption = randomDino.tamano
-          break
-      }
-
-      if (!incorrectOptions.includes(incorrectOption)) {
-        incorrectOptions.push(incorrectOption)
-      }
-    }
-
-    // Build options array
-    const options = ['', '', '', '']
-    options[correctIndex] = correctAnswer
-
-    let optionIndex = 0
-    for (let i = 0; i < 4; i++) {
-      if (i !== correctIndex) {
-        options[i] = incorrectOptions[optionIndex++]
-      }
-    }
-
-    questions.value.push({
-      question: selectedType.question,
-      options: options,
-      correctIndex: correctIndex,
-      correctAnswer: correctAnswer
-    })
-  })
-}
-
-function shuffleArray(array) {
-  const shuffled = [...array]
-  for (let i = shuffled.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]]
+function selectAnswer(answer) {
+  if (!answered.value) {
+    selectedAnswer.value = answer
   }
-  return shuffled
 }
 
-function startTimer() {
-  if (questionTimer.value) clearInterval(questionTimer.value)
-
-  timeRemaining.value = 15
-  questionTimer.value = setInterval(() => {
-    timeRemaining.value--
-    if (timeRemaining.value <= 0) {
-      selectAnswer(-1) // Timeout
-    }
-  }, 1000)
-}
-
-function selectAnswer(index) {
-  if (answered.value) return
-
-  selectedAnswer.value = index
+function submitAnswer() {
   answered.value = true
-  clearInterval(questionTimer.value)
+  const isCorrect = selectedAnswer.value === questions[currentQuestion.value - 1].correct
 
-  if (index !== -1) {
-    emit('answer-selected', { questionIndex: currentQuestionIndex.value, selectedIndex: index })
-
-    if (index === currentQuestion.value.correctIndex) {
-      correctAnswers.value++
-      consecutiveCorrect.value++
-    } else {
-      consecutiveCorrect.value = 0
-    }
-  } else {
-    consecutiveCorrect.value = 0
+  if (isCorrect) {
+    score.value += 10
   }
+
+  answeredQuestions.value.push({ answer: selectedAnswer.value, correct: isCorrect })
 }
 
 function nextQuestion() {
-  if (currentQuestionIndex.value === totalQuestions - 1) {
-    finishGame()
-  } else {
-    currentQuestionIndex.value++
+  if (currentQuestion.value < questions.length) {
+    currentQuestion.value++
     selectedAnswer.value = null
     answered.value = false
-    startTimer()
   }
 }
 
 function finishGame() {
-  gameState.value = 'finished'
-  clearInterval(questionTimer.value)
-
-  emit('game-finished', {
-    score: calculateTotalScore(),
-    correctAnswers: correctAnswers.value,
-    totalQuestions: totalQuestions
+  gameOver.value = true
+  emit('gameFinished', {
+    score: score.value,
+    maxScore: questions.length * 10,
+    accuracy: accuracy.value
   })
 }
 
-function calculateTotalScore() {
-  let totalScore = 0
-  let consecutiveStreak = 0
-
-  // This is a simplified calculation - would need full tracking to be accurate
-  // For now, calculate based on correct answers
-  totalScore = correctAnswers.value * 100
-  return totalScore
+function restartGame() {
+  currentQuestion.value = 1
+  selectedAnswer.value = null
+  answered.value = false
+  score.value = 0
+  gameOver.value = false
+  answeredQuestions.value = []
 }
-
-onMounted(() => {
-  generateQuestions()
-  gameState.value = 'playing'
-  startTimer()
-  emit('game-started')
-})
-
-onUnmounted(() => {
-  clearInterval(questionTimer.value)
-})
 </script>
 
 <style scoped>
 .trivia-game {
-  width: 100%;
-  min-height: 100vh;
-  background-color: #2e4d3d;
-  color: #f0ead2;
+  background: linear-gradient(135deg, #1e3c72 0%, #2a5298 100%);
   padding: 20px;
-  box-sizing: border-box;
+  border-radius: 16px;
+  color: white;
   font-family: 'Raleway', sans-serif;
-}
-
-/* Loading State */
-.loading-state {
+  min-height: 500px;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  min-height: 60vh;
-}
-
-.spinner {
-  width: 60px;
-  height: 60px;
-  border: 4px solid rgba(212, 201, 161, 0.2);
-  border-top: 4px solid #d4c9a1;
-  border-radius: 50%;
-  animation: spin 1s linear infinite;
-  margin-bottom: 20px;
-}
-
-@keyframes spin {
-  0% { transform: rotate(0deg); }
-  100% { transform: rotate(360deg); }
-}
-
-.loading-state p {
-  font-size: 1.2rem;
-  color: #d4c9a1;
-}
-
-/* Trivia Container */
-.trivia-container {
-  max-width: 700px;
-  margin: 0 auto;
+  position: relative;
 }
 
 .trivia-header {
-  margin-bottom: 30px;
-}
-
-.progress-section {
-  margin-bottom: 20px;
+  margin-bottom: 2rem;
 }
 
 .progress-bar {
   width: 100%;
   height: 8px;
-  background-color: rgba(74, 222, 128, 0.1);
+  background: rgba(255, 255, 255, 0.1);
   border-radius: 10px;
   overflow: hidden;
-  margin-bottom: 10px;
+  margin-bottom: 1rem;
 }
 
 .progress-fill {
   height: 100%;
   background: linear-gradient(90deg, #4ade80, #22c55e);
-  transition: width 0.3s ease;
+  transition: width 0.4s ease;
 }
 
 .question-counter {
-  font-size: 0.95rem;
-  color: #bba76d;
-  margin: 0;
-  text-align: center;
-}
-
-.timer-section {
-  display: flex;
-  justify-content: center;
-  margin-top: 15px;
-}
-
-.timer {
-  background: linear-gradient(135deg, #3c6652, #4a7a5b);
-  padding: 12px 24px;
-  border-radius: 10px;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font-size: 1.3rem;
+  font-size: clamp(0.85rem, 2.5vw, 1rem);
+  color: #a7d8a8;
   font-weight: 600;
-  color: #4ade80;
+}
+
+.question-container {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 1.5rem;
+}
+
+.question-card {
+  background: rgba(255, 255, 255, 0.05);
+  backdrop-filter: blur(10px);
+  padding: clamp(1.5rem, 4vw, 2.5rem);
+  border-radius: 16px;
+  border: 1px solid rgba(74, 222, 128, 0.2);
+  animation: slideIn 0.4s ease;
+}
+
+@keyframes slideIn {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.question-text {
+  font-size: clamp(1.3rem, 4vw, 1.8rem);
+  margin-bottom: 2rem;
+  text-align: center;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.answers-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 1rem;
+}
+
+.answer-btn {
+  padding: clamp(0.75rem, 2vw, 1.25rem);
+  background: rgba(255, 255, 255, 0.08);
+  border: 2px solid rgba(74, 222, 128, 0.3);
+  color: white;
+  border-radius: 12px;
+  cursor: pointer;
+  font-size: clamp(0.85rem, 2vw, 1rem);
+  font-weight: 500;
   transition: all 0.3s ease;
+  font-family: 'Raleway', sans-serif;
 }
 
-.timer-critical {
-  color: #ff6b6b;
-  background: linear-gradient(135deg, rgba(255, 107, 107, 0.2), rgba(255, 107, 107, 0.1));
-  animation: pulse-critical 0.6s infinite;
+.answer-btn:hover:not(:disabled) {
+  background: rgba(74, 222, 128, 0.2);
+  border-color: rgba(74, 222, 128, 0.6);
+  transform: translateY(-3px);
 }
 
-@keyframes pulse-critical {
+.answer-btn.selected {
+  background: rgba(74, 222, 128, 0.3);
+  border-color: #4ade80;
+  box-shadow: 0 0 15px rgba(74, 222, 128, 0.3);
+}
+
+.answer-btn.correct {
+  background: rgba(74, 222, 128, 0.5);
+  border-color: #4ade80;
+  color: #fff;
+  animation: pulse 0.6s ease;
+}
+
+.answer-btn.incorrect {
+  background: rgba(255, 107, 107, 0.4);
+  border-color: #ff6b6b;
+}
+
+@keyframes pulse {
   0%, 100% { transform: scale(1); }
   50% { transform: scale(1.05); }
 }
 
-/* Question Card */
-.question-card {
-  background: linear-gradient(135deg, #3c6652, #4a7a5b);
-  padding: 30px;
-  border-radius: 15px;
-  margin-bottom: 30px;
-  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.2);
-}
-
-.question-text {
-  font-size: 1.5rem;
-  margin: 0 0 15px 0;
-  color: #f0ead2;
-  line-height: 1.6;
+.btn-submit,
+.btn-next,
+.btn-finish {
+  padding: clamp(0.75rem, 2vw, 1rem);
+  background: linear-gradient(135deg, #4ade80, #22c55e);
+  border: none;
+  color: #0f0f0f;
+  border-radius: 12px;
+  font-size: clamp(0.9rem, 2.5vw, 1.1rem);
   font-weight: 600;
-}
-
-.streak-info {
-  margin: 0;
-  font-size: 1.1rem;
-  color: #fbbf24;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  align-self: center;
+  min-width: 150px;
   display: flex;
   align-items: center;
-  gap: 8px;
+  justify-content: center;
+  gap: 0.5rem;
 }
 
-.streak-info i {
-  animation: bounce 0.6s infinite;
+.btn-submit:hover,
+.btn-next:hover,
+.btn-finish:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 8px 20px rgba(74, 222, 128, 0.4);
+}
+
+.btn-submit:active,
+.btn-next:active,
+.btn-finish:active {
+  transform: translateY(-1px);
+}
+
+.game-over-modal {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: rgba(0, 0, 0, 0.7);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  z-index: 1000;
+  animation: fadeIn 0.3s ease;
+}
+
+.modal-content {
+  background: linear-gradient(135deg, #1e3c72, #2a5298);
+  padding: clamp(2rem, 5vw, 3rem);
+  border-radius: 20px;
+  text-align: center;
+  border: 1px solid rgba(74, 222, 128, 0.2);
+  max-width: 400px;
+  animation: slideUp 0.4s ease;
+}
+
+@keyframes slideUp {
+  from {
+    opacity: 0;
+    transform: translateY(30px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.score-display {
+  font-size: clamp(0.8rem, 2vw, 1rem);
+  margin-bottom: 1rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+}
+
+.score-display i {
+  font-size: clamp(1.5rem, 5vw, 2.5rem);
+  color: #fbbf24;
+  animation: bounce 0.6s ease;
 }
 
 @keyframes bounce {
   0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-3px); }
+  50% { transform: translateY(-10px); }
 }
 
-/* Options Container */
-.options-container {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  margin-bottom: 30px;
-}
-
-.option-btn {
-  display: flex;
-  align-items: center;
-  gap: 15px;
-  padding: 16px;
-  background-color: #3c6652;
-  border: 2px solid #4a7a5b;
-  border-radius: 10px;
-  color: #f0ead2;
-  font-size: 1.05rem;
-  cursor: pointer;
-  transition: all 0.3s ease;
-  text-align: left;
-  font-family: 'Raleway', sans-serif;
-}
-
-.option-btn:hover:not(.disabled) {
-  background-color: #4a7a5b;
-  border-color: #4ade80;
-  transform: translateX(5px);
-}
-
-.option-btn:active:not(.disabled) {
-  transform: translateX(3px);
-}
-
-.option-btn.correct {
-  background-color: rgba(74, 222, 128, 0.2);
-  border-color: #4ade80;
+.final-score {
+  font-size: clamp(2rem, 8vw, 3.5rem);
+  font-weight: 700;
   color: #4ade80;
 }
 
-.option-btn.incorrect {
-  background-color: rgba(255, 107, 107, 0.2);
-  border-color: #ff6b6b;
-  color: #ff6b6b;
+.score-text {
+  font-size: clamp(1rem, 3vw, 1.5rem);
+  color: #a7d8a8;
 }
 
-.option-btn.disabled {
-  cursor: not-allowed;
+.modal-content h2 {
+  font-size: clamp(1.5rem, 4vw, 2.2rem);
+  margin-bottom: 1rem;
 }
 
-.option-letter {
+.accuracy {
+  font-size: clamp(0.9rem, 2.5vw, 1.1rem);
+  color: #a7d8a8;
+  margin-bottom: 1.5rem;
+}
+
+.btn-restart {
+  padding: clamp(0.75rem, 2vw, 1rem);
+  background: linear-gradient(135deg, #fbbf24, #f59e0b);
+  border: none;
+  color: #0f0f0f;
+  border-radius: 12px;
+  font-size: clamp(0.9rem, 2.5vw, 1rem);
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.3s ease;
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 36px;
-  height: 36px;
-  background-color: rgba(74, 222, 128, 0.15);
-  border-radius: 50%;
-  font-weight: 600;
-  flex-shrink: 0;
+  gap: 0.5rem;
 }
 
-.option-btn.correct .option-letter {
-  background-color: #4ade80;
-  color: #172c10;
+.btn-restart:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 8px 20px rgba(251, 191, 36, 0.4);
 }
 
-.option-btn.incorrect .option-letter {
-  background-color: #ff6b6b;
-  color: #fff;
-}
-
-.option-text {
-  flex: 1;
-}
-
-.option-btn i {
-  font-size: 1.3rem;
-  flex-shrink: 0;
-}
-
-/* Feedback Section */
-.feedback-section {
-  text-align: center;
-  margin-top: 20px;
-  padding: 20px;
-  background: rgba(74, 222, 128, 0.1);
-  border-radius: 10px;
-}
-
-.feedback-text {
-  font-size: 1.3rem;
-  font-weight: 600;
-  margin-bottom: 15px;
-  margin-top: 0;
-}
-
-.feedback-text.correct {
-  color: #4ade80;
-}
-
-.feedback-text.incorrect {
-  color: #ff6b6b;
-}
-
-.next-btn {
-  padding: 12px 30px;
-  background: linear-gradient(135deg, #4ade80, #22c55e);
-  color: #172c10;
-  border: none;
-  border-radius: 8px;
-  font-size: 1rem;
-  font-weight: 600;
-  cursor: pointer;
-  transition: all 0.3s ease;
-}
-
-.next-btn:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 8px 20px rgba(74, 222, 128, 0.3);
-}
-
-.next-btn:active {
-  transform: translateY(0);
-}
-
-/* Responsive */
 @media (max-width: 768px) {
   .trivia-game {
-    padding: 15px;
+    padding: 1rem;
+    min-height: 400px;
+  }
+
+  .answers-grid {
+    grid-template-columns: 1fr 1fr;
+    gap: 0.75rem;
   }
 
   .question-card {
-    padding: 20px;
-    margin-bottom: 20px;
+    padding: 1.25rem;
   }
 
   .question-text {
-    font-size: 1.3rem;
-  }
-
-  .options-container {
-    gap: 10px;
-    margin-bottom: 20px;
-  }
-
-  .option-btn {
-    padding: 14px;
-    font-size: 1rem;
-    gap: 12px;
-  }
-
-  .option-letter {
-    width: 32px;
-    height: 32px;
-    font-size: 0.95rem;
-  }
-
-  .timer {
-    font-size: 1.1rem;
-    padding: 10px 20px;
+    margin-bottom: 1.5rem;
   }
 }
 
 @media (max-width: 480px) {
   .trivia-game {
-    padding: 10px;
+    padding: 0.75rem;
+    min-height: 350px;
+  }
+
+  .answers-grid {
+    grid-template-columns: 1fr;
+    gap: 0.5rem;
   }
 
   .question-card {
-    padding: 16px;
-    margin-bottom: 16px;
+    padding: 1rem;
   }
 
   .question-text {
-    font-size: 1.1rem;
+    margin-bottom: 1rem;
   }
 
-  .option-btn {
-    padding: 12px;
-    font-size: 0.95rem;
-    gap: 10px;
+  .btn-submit,
+  .btn-next,
+  .btn-finish {
+    min-width: 120px;
+  }
+}
+
+@media (max-width: 320px) {
+  .trivia-game {
+    padding: 0.5rem;
   }
 
-  .option-letter {
-    width: 28px;
-    height: 28px;
-    font-size: 0.85rem;
+  .question-card {
+    padding: 0.75rem;
   }
 
-  .timer {
-    font-size: 1rem;
-    padding: 8px 16px;
+  .answers-grid {
+    gap: 0.35rem;
   }
 
-  .next-btn {
-    padding: 10px 20px;
-    font-size: 0.9rem;
+  .answer-btn {
+    padding: 0.6rem 0.5rem;
+    font-size: 0.75rem;
   }
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
 </style>

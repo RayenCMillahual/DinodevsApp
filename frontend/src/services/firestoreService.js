@@ -3,361 +3,245 @@ import {
   doc,
   setDoc,
   getDoc,
-  updateDoc,
+  getDocs,
   query,
   where,
-  getDocs,
   orderBy,
   limit,
-  increment,
+  addDoc,
+  updateDoc,
   serverTimestamp,
-  arrayUnion
+  collectionGroup
 } from 'firebase/firestore'
-import { db } from '@/config/firebase'
+import { db } from '../config/firebase'
 
-/**
- * ESTRUCTURA DE DATOS EN FIRESTORE
- *
- * users/{userId}
- * ├─ email: string
- * ├─ displayName: string
- * ├─ photoURL: string
- * ├─ totalPoints: number
- * ├─ totalGamesPlayed: number
- * ├─ totalWins: number
- * ├─ createdAt: timestamp
- * ├─ lastGameDate: timestamp
- * └─ gameStats: {
- *    memory: { games, wins, bestScore, totalPoints }
- *    trivia: { games, wins, bestScore, totalPoints }
- *    puzzle: { games, wins, bestScore, totalPoints }
- *    race: { games, wins, bestScore, totalPoints }
- * }
- *
- * scores/{scoreId}
- * ├─ userId: string
- * ├─ gameType: string (memory, trivia, puzzle, race)
- * ├─ score: number
- * ├─ won: boolean
- * ├─ timestamp: timestamp
- * └─ gameData: { duration, difficulty, etc }
- */
-
-// ============================================
-// OPERACIONES DE USUARIO
-// ============================================
-
-/**
- * Crear o actualizar perfil de usuario
- */
-export async function createUserProfile(userId, userData) {
+// Guardar puntuacion de un juego en Firestore
+export async function saveGameScore(userId, gameName, scoreData) {
   try {
-    const userRef = doc(db, 'users', userId)
+    console.log('📝 Intentando guardar puntuación:', { userId, gameName, scoreData })
 
-    const profileData = {
-      email: userData.email || '',
-      displayName: userData.name || 'Jugador',
-      photoURL: userData.picture || '',
-      totalPoints: 0,
-      totalGamesPlayed: 0,
-      totalWins: 0,
-      createdAt: serverTimestamp(),
-      lastGameDate: null,
-      gameStats: {
-        memory: { games: 0, wins: 0, bestScore: 0, totalPoints: 0 },
-        trivia: { games: 0, wins: 0, bestScore: 0, totalPoints: 0 },
-        puzzle: { games: 0, wins: 0, bestScore: 0, totalPoints: 0 },
-        race: { games: 0, wins: 0, bestScore: 0, totalPoints: 0 }
-      }
-    }
+    const scoresRef = collection(db, 'users', userId, 'gameScores', gameName, 'scores')
+    const docRef = await addDoc(scoresRef, {
+      ...scoreData,
+      timestamp: serverTimestamp(),
+      game: gameName
+    })
 
-    await setDoc(userRef, profileData, { merge: true })
-    return profileData
+    console.log('✅ Puntuación guardada en Firestore:', docRef.id)
+
+    // Actualizar estadisticas del juego
+    await updateGameStats(userId, gameName, scoreData)
+
+    console.log('Score guardada para ' + gameName + ':', docRef.id)
+    return docRef.id
   } catch (error) {
+    console.error('❌ Error guardando puntuacion de ' + gameName + ':', error.message, error.code)
     throw error
   }
 }
 
-/**
- * Obtener perfil del usuario
- */
+// Obtener todas las puntuaciones de un usuario en un juego
+export async function getUserGameScores(userId, gameName, limitCount = 10) {
+  try {
+    console.log('📜 Obteniendo puntuaciones de:', gameName)
+
+    const scoresRef = collection(db, 'users', userId, 'gameScores', gameName, 'scores')
+    const q = query(scoresRef, orderBy('timestamp', 'desc'), limit(limitCount))
+    const snapshot = await getDocs(q)
+
+    console.log(`✅ ${snapshot.docs.length} puntuaciones encontradas para ${gameName}`)
+
+    return snapshot.docs.map(doc => ({
+      id: doc.id,
+      game: gameName,
+      ...doc.data(),
+      timestamp: doc.data().timestamp?.toDate?.() || doc.data().timestamp
+    }))
+  } catch (error) {
+    console.error('❌ Error obteniendo puntuaciones de ' + gameName + ':', error.message)
+    return []
+  }
+}
+
+// Obtener estadisticas de un juego del usuario
+export async function getUserGameStats(userId, gameName) {
+  try {
+    console.log('📈 Obteniendo estadísticas de:', gameName)
+
+    const statsRef = doc(db, 'users', userId, 'gameStats', gameName)
+    const statsSnap = await getDoc(statsRef)
+
+    if (statsSnap.exists()) {
+      console.log('✅ Estadísticas encontradas:', statsSnap.data())
+      return statsSnap.data()
+    }
+
+    console.log('ℹ️ No hay estadísticas previas para:', gameName)
+
+    // Retornar estadísticas vacías
+    return {
+      game: gameName,
+      totalGames: 0,
+      bestScore: 0,
+      averageScore: 0,
+      lastScore: null,
+      lastPlayedAt: null
+    }
+  } catch (error) {
+    console.error('❌ Error obteniendo estadisticas de ' + gameName + ':', error.message)
+    // Retornar estadísticas vacías en lugar de lanzar error
+    return {
+      game: gameName,
+      totalGames: 0,
+      bestScore: 0,
+      averageScore: 0,
+      lastScore: null,
+      lastPlayedAt: null
+    }
+  }
+}
+
+// Actualizar estadisticas del usuario para un juego
+async function updateGameStats(userId, gameName, scoreData) {
+  try {
+    console.log('📊 Actualizando estadísticas para:', gameName)
+
+    // Obtener el documento de estadísticas actual
+    const statsRef = doc(db, 'users', userId, 'gameStats', gameName)
+    const statsSnap = await getDoc(statsRef)
+
+    const currentScore = scoreData.score || 0
+    let bestScore = currentScore
+    let totalGames = 1
+    let averageScore = currentScore
+
+    if (statsSnap.exists()) {
+      const currentStats = statsSnap.data()
+      // Usar los valores existentes y actualizar
+      bestScore = Math.max(currentStats.bestScore || 0, currentScore)
+      totalGames = (currentStats.totalGames || 0) + 1
+
+      // Recalcular promedio
+      const sumScores = (currentStats.totalGames || 0) * (currentStats.averageScore || 0) + currentScore
+      averageScore = Math.round(sumScores / totalGames)
+
+      console.log(`📈 Stats previas - Mejor: ${currentStats.bestScore}, Total: ${currentStats.totalGames}`)
+    }
+
+    // Guardar estadísticas actualizadas
+    await setDoc(statsRef, {
+      game: gameName,
+      bestScore,
+      averageScore,
+      totalGames,
+      lastScore: currentScore,
+      lastPlayedAt: serverTimestamp(),
+      updatedAt: serverTimestamp()
+    }, { merge: true })
+
+    console.log(`✅ Estadísticas actualizadas - Mejor: ${bestScore}, Promedio: ${averageScore}, Total: ${totalGames}`)
+  } catch (error) {
+    console.error('❌ Error actualizando estadisticas de ' + gameName + ':', error.message)
+  }
+}
+
+// Obtener estadisticas generales del usuario
+export async function getUserGeneralStats(userId) {
+  try {
+    const games = ['memory', 'trivia', 'puzzle', 'runner']
+    const stats = {
+      userId,
+      totalGamesPlayed: 0,
+      averageScoreOverall: 0,
+      bestGameScore: 0,
+      lastPlayedAt: null,
+      gameStats: {}
+    }
+
+    // Obtener stats de todos los juegos en paralelo
+    const allGameStats = await Promise.all(
+      games.map(game => getUserGameStats(userId, game))
+    )
+
+    let totalScore = 0
+    let totalGames = 0
+
+    allGameStats.forEach((gameStats, index) => {
+      const gameName = games[index]
+      if (gameStats) {
+        stats.gameStats[gameName] = gameStats
+        totalScore += gameStats.bestScore || 0
+        totalGames += gameStats.totalGames || 0
+
+        if (gameStats.bestScore > stats.bestGameScore) {
+          stats.bestGameScore = gameStats.bestScore
+        }
+
+        if (gameStats.lastPlayedAt &&
+            (!stats.lastPlayedAt || gameStats.lastPlayedAt > stats.lastPlayedAt)) {
+          stats.lastPlayedAt = gameStats.lastPlayedAt
+        }
+      }
+    })
+
+    stats.totalGamesPlayed = totalGames
+    stats.averageScoreOverall = totalGames > 0 ? Math.round(totalScore / totalGames) : 0
+
+    return stats
+  } catch (error) {
+    console.error('Error obteniendo estadisticas generales:', error)
+    return null
+  }
+}
+
+// Obtener leaderboard global de un juego
+export async function getGameLeaderboard(gameName, period = 'all', limitCount = 10) {
+  try {
+    console.log('📊 Cargando leaderboard de:', gameName)
+
+    // Por ahora, retornar un array vacío
+    // El leaderboard requiere índices especiales en Firestore
+    // Se implementará cuando se creen los índices
+    return []
+  } catch (error) {
+    console.error('Error obteniendo leaderboard de ' + gameName + ':', error)
+    return []
+  }
+}
+
+// Crear o actualizar perfil de usuario
+export async function createUserProfile(userId, userData) {
+  try {
+    const userRef = doc(db, 'users', userId)
+    await setDoc(userRef, {
+      uid: userId,
+      email: userData.email,
+      name: userData.name || (userData.email?.split('@')[0] || 'Usuario'),
+      avatar: userData.avatar || null,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp()
+    }, { merge: true })
+
+    console.log('Perfil de usuario creado:', userId)
+    return userRef
+  } catch (error) {
+    console.error('Error creando perfil de usuario:', error)
+    throw error
+  }
+}
+
+// Obtener perfil de usuario
 export async function getUserProfile(userId) {
   try {
     const userRef = doc(db, 'users', userId)
     const userSnap = await getDoc(userRef)
 
     if (userSnap.exists()) {
-      return {
-        id: userSnap.id,
-        ...userSnap.data()
-      }
-    } else {
-      return null
+      return userSnap.data()
     }
+    return null
   } catch (error) {
-    throw error
-  }
-}
-
-// ============================================
-// OPERACIONES DE PUNTUACIONES
-// ============================================
-
-/**
- * Guardar puntuación de un juego
- */
-export async function saveGameScore(userId, gameType, scoreData) {
-  try {
-    const userRef = doc(db, 'users', userId)
-    const scoresCollectionRef = collection(db, 'scores')
-
-    // 1. Crear documento de puntuación
-    const scoreDocRef = doc(scoresCollectionRef)
-    const timestamp = serverTimestamp()
-
-    await setDoc(scoreDocRef, {
-      userId,
-      gameType,
-      score: scoreData.score,
-      won: scoreData.won || false,
-      timestamp,
-      gameData: scoreData.gameData || {}
-    })
-
-    // 2. Actualizar estadísticas del usuario
-    const userProfile = await getUserProfile(userId)
-
-    const updateData = {
-      totalPoints: increment(scoreData.score),
-      totalGamesPlayed: increment(1),
-      lastGameDate: timestamp,
-      [`gameStats.${gameType}.games`]: increment(1),
-      [`gameStats.${gameType}.totalPoints`]: increment(scoreData.score)
-    }
-
-    // Si ganó, actualizar wins
-    if (scoreData.won) {
-      updateData.totalWins = increment(1)
-      updateData[`gameStats.${gameType}.wins`] = increment(1)
-    }
-
-    // Si es mejor puntuación, actualizar bestScore
-    if (userProfile?.gameStats?.[gameType]?.bestScore < scoreData.score) {
-      updateData[`gameStats.${gameType}.bestScore`] = scoreData.score
-    }
-
-    await updateDoc(userRef, updateData)
-
-    return {
-      success: true,
-      scoreId: scoreDocRef.id,
-      message: '¡Puntuación guardada correctamente!'
-    }
-  } catch (error) {
-    throw error
-  }
-}
-
-/**
- * Obtener puntuaciones de un usuario
- */
-export async function getUserScores(userId, gameType = null, limitCount = 50) {
-  try {
-    let q
-
-    if (gameType) {
-      q = query(
-        collection(db, 'scores'),
-        where('userId', '==', userId),
-        where('gameType', '==', gameType),
-        orderBy('timestamp', 'desc'),
-        limit(limitCount)
-      )
-    } else {
-      q = query(
-        collection(db, 'scores'),
-        where('userId', '==', userId),
-        orderBy('timestamp', 'desc'),
-        limit(limitCount)
-      )
-    }
-
-    const querySnapshot = await getDocs(q)
-    const scores = []
-
-    querySnapshot.forEach((doc) => {
-      scores.push({
-        id: doc.id,
-        ...doc.data()
-      })
-    })
-
-    return scores
-  } catch (error) {
-    throw error
-  }
-}
-
-/**
- * Obtener mejores puntuaciones de un juego (Leaderboard)
- */
-export async function getGameLeaderboard(gameType, limitCount = 10) {
-  try {
-    const q = query(
-      collection(db, 'scores'),
-      where('gameType', '==', gameType),
-      orderBy('score', 'desc'),
-      limit(limitCount)
-    )
-
-    const querySnapshot = await getDocs(q)
-    const leaderboard = []
-    const userMap = new Map()
-
-    // Agrupar por userId y mantener la mejor puntuación
-    querySnapshot.forEach((doc) => {
-      const data = doc.data()
-      const userId = data.userId
-
-      if (!userMap.has(userId) || userMap.get(userId).score < data.score) {
-        userMap.set(userId, {
-          userId,
-          score: data.score,
-          timestamp: data.timestamp,
-          gameType: data.gameType
-        })
-      }
-    })
-
-    // Convertir a array y ordenar
-    for (const [, scoreData] of userMap) {
-      leaderboard.push(scoreData)
-    }
-
-    leaderboard.sort((a, b) => b.score - a.score)
-
-    // Obtener nombres de usuarios
-    const leaderboardWithNames = await Promise.all(
-      leaderboard.slice(0, limitCount).map(async (item) => {
-        const userProfile = await getUserProfile(item.userId)
-        return {
-          ...item,
-          displayName: userProfile?.displayName || 'Anónimo',
-          photoURL: userProfile?.photoURL || null,
-          position: leaderboard.indexOf(item) + 1
-        }
-      })
-    )
-
-    return leaderboardWithNames
-  } catch (error) {
-    throw error
-  }
-}
-
-/**
- * Obtener leaderboard global (todos los juegos)
- */
-export async function getGlobalLeaderboard(limitCount = 10) {
-  try {
-    const q = query(
-      collection(db, 'users'),
-      orderBy('totalPoints', 'desc'),
-      limit(limitCount)
-    )
-
-    const querySnapshot = await getDocs(q)
-    const leaderboard = []
-
-    querySnapshot.forEach((doc, index) => {
-      leaderboard.push({
-        position: index + 1,
-        id: doc.id,
-        ...doc.data()
-      })
-    })
-
-    return leaderboard
-  } catch (error) {
-    throw error
-  }
-}
-
-/**
- * Obtener estadísticas de un juego específico
- */
-export async function getGameStats(userId, gameType) {
-  try {
-    const userProfile = await getUserProfile(userId)
-
-    if (!userProfile) {
-      return null
-    }
-
-    const stats = userProfile.gameStats?.[gameType] || {
-      games: 0,
-      wins: 0,
-      bestScore: 0,
-      totalPoints: 0
-    }
-
-    const winRate = stats.games > 0 ? ((stats.wins / stats.games) * 100).toFixed(1) : 0
-
-    return {
-      gameType,
-      ...stats,
-      winRate: parseFloat(winRate),
-      averageScore: stats.games > 0 ? Math.round(stats.totalPoints / stats.games) : 0
-    }
-  } catch (error) {
-    throw error
-  }
-}
-
-/**
- * Actualizar puntos de usuario manualmente
- */
-export async function updateUserPoints(userId, pointsToAdd) {
-  try {
-    const userRef = doc(db, 'users', userId)
-
-    await updateDoc(userRef, {
-      totalPoints: increment(pointsToAdd)
-    })
-
-    return {
-      success: true,
-      message: `+${pointsToAdd} puntos agregados`
-    }
-  } catch (error) {
-    throw error
-  }
-}
-
-/**
- * Resetear estadísticas del usuario (usar con cuidado)
- */
-export async function resetUserStats(userId) {
-  try {
-    const userRef = doc(db, 'users', userId)
-
-    await updateDoc(userRef, {
-      totalPoints: 0,
-      totalGamesPlayed: 0,
-      totalWins: 0,
-      gameStats: {
-        memory: { games: 0, wins: 0, bestScore: 0, totalPoints: 0 },
-        trivia: { games: 0, wins: 0, bestScore: 0, totalPoints: 0 },
-        puzzle: { games: 0, wins: 0, bestScore: 0, totalPoints: 0 },
-        race: { games: 0, wins: 0, bestScore: 0, totalPoints: 0 }
-      }
-    })
-
-    return {
-      success: true,
-      message: 'Estadísticas reseteadas correctamente'
-    }
-  } catch (error) {
-    throw error
+    console.error('Error obteniendo perfil de usuario:', error)
+    return null
   }
 }
